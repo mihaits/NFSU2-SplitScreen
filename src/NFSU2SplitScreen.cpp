@@ -32,6 +32,7 @@
 #include <cstring>
 
 #include "XInputDevices.h"
+#include "version.h"
 
 // The code is split into src/parts/, one file per subsystem, included here in order (one translation
 // unit: the parts share the static state and helpers declared before them).
@@ -196,6 +197,7 @@ static void Install(HMODULE self) {
         return;
     }
     LoadConfig(self);
+    Log("NFSU2SplitScreen %s beta, built %s %s", MOD_VERSION, __DATE__, __TIME__);
     g_mainThreadId = GetCurrentThreadId();
     InstallCrashHandler(self);
     if (g_debug) {

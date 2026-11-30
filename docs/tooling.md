@@ -211,6 +211,12 @@ folder (the nearest parent holding speed2.exe). They read `<game>/speed2.exe` an
   - The game's frame loop stops while the window is out of focus. A one-shot hook on the main loop won't fire then.
   - `rec.py record|play` records and replays real pad input keyed to the active FE screens
     (`recordings/start_to_split2p.json`).
+- **Version.** `src/version.h` (`MOD_VERSION`) holds the release version for the code. The plugin writes it with the
+  build date as the log's first line ("NFSU2SplitScreen 0.14.1 beta, built ...") and as the `mod:` line of each crash
+  report, so a log a user attaches tells which build they run. To release X.Y.Z: set `MOD_VERSION` and the README's
+  version line to X.Y.Z and commit them, write the notes to `dist/notes-X.Y.Z.md`, then `dev.sh release X.Y.Z` (it
+  refuses unless both say X.Y.Z, the repo is clean and pushed, and the release ini has `Debug = 0`), check the draft
+  on GitHub and `dev.sh publish X.Y.Z`.
 - The linker map `build/NFSU2SplitScreen.map` maps crash offsets in the ASI to functions (RVA = section offset +
   0x1000).
 - When testing visuals, compare against single player (`go_1p.sh`) and dump the FE objects of both.

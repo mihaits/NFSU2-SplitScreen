@@ -103,6 +103,7 @@ static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* ep) {
              t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, (GetTickCount() - g_loadTick) / 1000,
              er->ExceptionCode, static_cast<unsigned>(reinterpret_cast<uintptr_t>(er->ExceptionAddress)), mod, tid,
              tid == g_mainThreadId ? "main" : "not main");
+    CrashOut("  mod: NFSU2SplitScreen %s beta, built %s %s", MOD_VERSION, __DATE__, __TIME__);
     if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
         CrashOut("  access violation: %s %08X", er->ExceptionInformation[0] == 0 ? "read" :
                  er->ExceptionInformation[0] == 1 ? "write" : "execute",

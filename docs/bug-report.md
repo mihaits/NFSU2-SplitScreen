@@ -6,6 +6,7 @@ Copy this into an issue (or a chat). Short answers are fine; skip what you don't
 ```
 What happened:
 What you expected:
+Mod version:         (e.g. 0.14.1; the first line of the log says it)
 Players + AI:        (e.g. 3 + 2)
 Race type / track:   (e.g. circuit, drift 4311, Free Run)
 When:                (menu / intro / racing / results / restart / quit)
