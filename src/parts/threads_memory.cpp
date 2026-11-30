@@ -144,6 +144,7 @@ static void __cdecl PoolFreeLocked(void* ptr) {
 #define AT_AUDIO_POOL_CALL 0x57ED85      // InitializeEverything: call 0x4859B0
 #define FN_AUDIO_POOL_CREATE 0x4859B0    // void __cdecl ()
 static void __cdecl CreateAudioPool() {
+    WarnXtendedInput();                  // the first plugin code after every plugin has loaded
     const uint32_t size = 0x600000 - 0x4000;
     if (at<uint32_t>(AT_AUDIO_POOL_SIZE) < size) Write(AT_AUDIO_POOL_SIZE, &size, 4);
     Log("audio pool: %u KB", (at<uint32_t>(AT_AUDIO_POOL_SIZE) + 0x4000) / 1024);

@@ -307,6 +307,21 @@ alone. Test copies that run both builds share `Settings.ini` (`WriteSettingsToFi
 `g_RacingResolution` as packed width/height, which the old build reads as an index: device creation fails at
 startup, and the game crashes at 0x5D2780 (null device 0x870974). Set it to 0 to go back.
 
+**XtendedInput (`WarnXtendedInput`, `parts/input.cpp`).** [XtendedInput](https://github.com/xan1242/NFSU-XtendedInput)
+(`NFSU_XtendedInput.asi`) replaces the game's controller reading, which this plugin builds on. From its DllMain it
+jumps over the DirectInput event generator (0x5C19D7 → 0x5C20D4), the device enumeration (0x5D04B3 → 0x5D04C8,
+keyboard included) and the joypad buffer read (0x5CFD7D → 0x5CFFDE). It also points the read call 0x5D2C97 at its own
+reader and the input init call 0x57ED80 at its keyboard init, which replaces the plugin's `InputInit` there. Every
+release with UG2 support (2.2 to 2.7, `NFSU2_Addresses.h`) uses these sites, and it has no exports. ASI loaders load
+plugins in alphabetical order, so it patches after this plugin. The plugin looks for it at the first call after every
+plugin has loaded (`CreateAudioPool`, 0x57ED85): any of the three jumps means it is there. The plugin then logs
+"WARNING: XtendedInput is loaded (n of 3 of its input jumps, read call -> address file)" and shows a message box that
+says to remove it. The file name comes from the module that holds the 0x5D2C97 call target, so a renamed copy is named
+correctly. The plugin keeps its own hooks and the game keeps running. Tested with a stub that makes the same patches:
+the box comes up about 2 s after launch and holds the game's startup until it is closed. With all three jumps, or the joypad-buffer jump alone,
+no pad or virtual pad input reaches the game and it stays on the splash screen. With the enumeration jump alone, it
+reaches the main menu after the box.
+
 **Device records and bindings.** A record turns its device's state into action bits (+8, 8 bytes, active low) and
 analog values (+0x10..+0x13) every frame: 0x5CF220 → 0x5C1840. For joysticks it reads the slot's DIJOYSTATE2 at
 0x86FFC0 + slot*0x110 (buttons) and at [0x870760] + slot*0x110 (axes, POV). Bindings: 4 action tables of 32 inputs at

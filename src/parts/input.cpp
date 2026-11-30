@@ -664,3 +664,34 @@ static void InstallAnalogBytes() {
     WriteJump(AT_SHARED_PEDALS_END, &SharedPedalsEndHook, 8);
     WriteJump(AT_SEPARATE_PEDALS_END, &SeparatePedalsEndHook, 7);
 }
+
+// ---------------------------------------------------------------- XtendedInput (docs/input.md, "XtendedInput")
+// XtendedInput (xan1242/NFSU-XtendedInput, NFSU_XtendedInput.asi) replaces the game's controller reading: from its
+// DllMain it jumps over the DirectInput event generator (0x5C19D7 -> 0x5C20D4), the DirectInput device enumeration
+// (0x5D04B3 -> 0x5D04C8) and the joypad buffer read (0x5CFD7D -> 0x5CFFDE), and points the read call 0x5D2C97 at its
+// own function. Every release with UG2 support (2.2 to 2.7) uses these sites. It has no exports and loads after this
+// plugin (ASI loaders go alphabetically), so it's looked for at game init, when every plugin has loaded.
+#define AT_XI_READ_CALL 0x5D2C97     // call ActualReadJoystickData; XtendedInput: its ReadControllerData
+static bool JumpsTo(uintptr_t at, uintptr_t to) {
+    const auto* b = reinterpret_cast<const uint8_t*>(at);
+    return b[0] == 0xE9 && at + 5 + *reinterpret_cast<const int32_t*>(b + 1) == to;
+}
+static void WarnXtendedInput() {
+    static const uintptr_t kJumps[3][2] = {{0x5C19D7, 0x5C20D4}, {0x5D04B3, 0x5D04C8}, {0x5CFD7D, 0x5CFFDE}};
+    int found = 0;
+    for (const auto& j : kJumps) found += JumpsTo(j[0], j[1]);
+    if (!found) return;
+    char file[MAX_PATH] = "NFSU_XtendedInput.asi";
+    HMODULE mod = nullptr;
+    uintptr_t read = CallTarget(AT_XI_READ_CALL);
+    if (read && !InGameImage(read) &&
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCSTR>(read), &mod) && GetModuleFileNameA(mod, file, MAX_PATH))
+        memmove(file, PathFindFileNameA(file), strlen(PathFindFileNameA(file)) + 1);
+    Log("WARNING: XtendedInput is loaded (%d of 3 of its input jumps, read call -> %08X %s)", found,
+        static_cast<unsigned>(read), file);
+    char text[256];
+    sprintf_s(text, "XtendedInput (%s) is incompatible with this mod, which already handles controller input.\n"
+                    "Please remove it from the scripts folder.", file);
+    MessageBoxA(nullptr, text, "NFSU2SplitScreen", MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+}
