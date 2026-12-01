@@ -10,7 +10,7 @@ rumble, triggers, lightbars and pad speakers.
 This is beta 0.14.1, so expect the odd bug; see [Bugs and crashes](#bugs-and-crashes).
 
 ## Install
-1. You need `speed2.exe` **v1.2** and [WidescreenFix](https://github.com/ThirteenAG/WidescreenFixesPack/releases/tag/nfsu2)
+1. You need `speed2.exe` **v1.2** and the latest [WidescreenFix](https://github.com/ThirteenAG/WidescreenFixesPack/releases/tag/nfsu2)
    (recommended) or at least the [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader).
 2. Download the [latest release](https://github.com/mihaits/NFSU2-SplitScreen/releases) and copy
    `NFSU2SplitScreen.asi` and `NFSU2SplitScreen.ini` into the game's `scripts` folder.
@@ -95,7 +95,7 @@ and attach `scripts\NFSU2SplitScreen.log` (set `Debug = 1` in the ini to write i
 ## Mod compatibility
 | Mod | Status |
 |---|---|
-| [WidescreenFix](https://github.com/ThirteenAG/WidescreenFixesPack/releases/tag/nfsu2) | recommended; works, its free camera per player included |
+| [WidescreenFix](https://github.com/ThirteenAG/WidescreenFixesPack/releases/tag/nfsu2) | recommended, latest release; works, its free camera per player included |
 | [underground2.net 1.0.3](https://nfsmods.xyz/mod/2004) | works |
 | [NFSU2 Extra Options](https://github.com/ExOptsTeam/NFSU2ExOpts) | works; keep `ExperimentalSplitScreenFix = 0`. Its G key cycles the headlights for every player and `HeadlightsMode = 0` turns them off |
 | [NFSU2 Unlimiter](https://github.com/nlgxzef/NFSU2Unlimiter) | works |

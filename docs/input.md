@@ -294,18 +294,24 @@ with Back (the game's own P2 pause too). `MirrorFrontendTables` copies slot 0's 
 before each poll (no-op without the widescreen fix: both records then have the game's defaults). Players 3..6 already
 use a copy of the slot-0 record.
 
-**Old widescreen fix builds (`RepairOldWidescreenFixPoll`).** The 0x5CFA10 loop polls slot esi = 0..1 through 0x5C8700
-(GetDeviceState at 0x5C8828). Old WidescreenFix builds (the one bundled with underground2.net 1.0.3, 366 KB) add a stick
-deadzone there with `call; nop` over `mov esi, eax; test esi, esi; jge` at 0x5C882B. The hook resumes at 0x5C8869 by
-writing it over the saved esi on the stack instead of its return address, so the loop stops after slot 0. Slot 1 is
-never polled, and its zeroed DIJOYSTATE2 reads POV 0, D-pad up. The game alone shows this only with two real pads;
-with the plugin, the virtual pad in slot 1 sends an endless Up to every menu. Before each port-0 poll, the plugin checks
-the site. If it holds `E8 rel32 90` and the call goes into a module whose name contains "WidescreenFix", the plugin puts
-back the original `8B F0 85 F6 7D 38` once and logs "input: removed an old WidescreenFix joystick hook". The old fix's
-deadzone (slot 0 only) is lost with it. Current builds hook the same site with a safetyhook `jmp` (E9) and are left
-alone. Test copies that run both builds share `Settings.ini` (`WriteSettingsToFile`). There, the current build saves
-`g_RacingResolution` as packed width/height, which the old build reads as an index: device creation fails at
-startup, and the game crashes at 0x5D2780 (null device 0x870974). Set it to 0 to go back.
+**Old widescreen fix builds (`JoySlotLoop`).** The 0x5CFA10 loop (called once per input update at 0x5D2C83) polls slot
+esi = 0..1 through 0x5C8700 (GetDeviceState at 0x5C8828 into 0x86FFC0 + slot * 0x110). WidescreenFix builds before its
+2026-04-13 input rewrite add a stick deadzone (`LeftStickDeadzone`, on by default) over `mov esi, eax; test esi, esi;
+jge` at 0x5C882B. The hook resumes at 0x5C8869 by writing it over the saved esi on the stack instead of its return
+address, so the loop stops after slot 0. Slot 1 is never polled: its zeroed DIJOYSTATE2 reads POV 0, D-pad up, so
+every menu gets an endless Up, and player 2's pad does nothing in a race. The game alone shows this only with two real
+pads. The hook's bytes don't tell a buggy build from a fixed one: the releases up to 2023 write `E8 rel32 90` (a call
+into the asi), the development builds of early 2026 `E9 rel32 90` (a jmp to a thunk outside any module), and the
+current release also `E9 rel32 90` (safetyhook, no bug). So the plugin checks the symptom. Around each slot-loop call
+it marks rgbButtons[127] (no binding reads it) in both slots' state; GetDeviceState clears the mark of every slot it
+polls. When slot 0 is polled and slot 1, holding a device, is not, 30 updates in a row, the plugin puts back the
+original `8B F0 85 F6 7D 38` once and logs "input: joystick slot 1 was not polled ... put back the game's code" with
+the old bytes and the hook's module. The old fix's deadzone (slot 0 only) is lost with it. If the site already holds
+the game's code, it logs "cause unknown" and changes nothing. Tested with the 2020 release, the 2026-01-31 build and
+the current release ([bugs/wsf-2026-joystick-hook.md](bugs/wsf-2026-joystick-hook.md)). Test copies that run an
+old build after the current one share its `g_RacingResolution` (`Settings.ini` with `WriteSettingsToFile`, else the
+registry), which the current build saves as packed width/height and an old build reads as an index: device creation
+fails at startup, and the game crashes at 0x5D2780 (null device 0x870974). Set it to 0 to go back.
 
 **XtendedInput (`WarnXtendedInput`, `parts/input.cpp`).** [XtendedInput](https://github.com/xan1242/NFSU-XtendedInput)
 (`NFSU_XtendedInput.asi`) replaces the game's controller reading, which this plugin builds on. From its DllMain it

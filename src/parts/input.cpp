@@ -265,40 +265,79 @@ static void MirrorFrontendTables() {
     Log("joypad record: slot 1 frontend actions copied from slot 0");
 }
 
-// Old WidescreenFix builds (e.g. the one bundled with underground2.net 1.0.3) put a stick deadzone on the joystick
-// poll 0x5C8700 with `call; nop` over `mov esi, eax; test esi, esi; jge` at 0x5C882B. Their hook resumes at 0x5C8869
-// by writing it over the saved esi on the stack instead of its return address, so 0x5CFA10's slot loop (esi) ends
-// after slot 0: slot 1 is never polled and its zeroed DIJOYSTATE2 reads POV 0 = D-pad up, which the menus get through
-// the virtual pad in slot 1 (endless Up). Current builds hook here with a jmp (safetyhook) and are left alone.
-// Checked every frame because WidescreenFix may patch after this plugin is loaded.
+// WidescreenFix builds up to its 2026-04 input rewrite put a stick deadzone on the joystick poll 0x5C8700 over
+// `mov esi, eax; test esi, esi; jge` at 0x5C882B (a call or a jmp, depending on the build). The hook resumes at
+// 0x5C8869 by writing it over the saved esi on the stack instead of its return address, so 0x5CFA10's slot loop (esi)
+// ends after slot 0: slot 1 is never polled, its zeroed DIJOYSTATE2 reads POV 0 = D-pad up (endless Up in the menus)
+// and player 2's pad does nothing in a race. Current builds hook the same site with the same bytes but no bug, so the
+// symptom decides: around the slot loop's call (0x5D2C83, once per input update) `JoySlotLoop` marks a byte no binding
+// reads (rgbButtons[127]) in both slots' state, and GetDeviceState (0x5C8828) overwrites the mark of every slot it
+// polls. Slot 0 polled and slot 1 (holding a device) not, kJoyMissLimit loops in a row, puts the game's code back at
+// 0x5C882B (the old deadzone is lost with it).
+#define AT_JOY_SLOT_LOOP    0x5D2C83     // call 0x5CFA10 (thiscall [0x870760]): poll joystick slots 0..1
+#define FN_JOY_SLOT_LOOP    0x5CFA10
 #define AT_JOY_STATE_RESULT 0x5C882B
-static void RepairOldWidescreenFixPoll() {
-    static bool repaired = false;
-    if (repaired) return;
+#define JOY_SLOT_DEVICES    0x86FFB4     // IDirectInputDevice8A* per joystick slot (2)
+#define JOY_SLOT_STATES     0x86FFC0     // DIJOYSTATE2 per joystick slot, stride 0x110 (GetDeviceState target)
+#define JOY_MARK            (0x30 + 127) // rgbButtons[127]
+static const uint8_t kJoyStateResult[6] = {0x8B, 0xF0, 0x85, 0xF6, 0x7D, 0x38};
+static const uint8_t kJoyMarkValue = 0xA5;     // GetDeviceState writes buttons as 0x00 / 0x80
+static const int kJoyMissLimit = 30;
+static bool g_joySlotsChecked = false;
+
+static uint8_t* JoyMark(int slot) {
+    return reinterpret_cast<uint8_t*>(JOY_SLOT_STATES + slot * 0x110 + JOY_MARK);
+}
+static void MarkJoySlots() {
+    if (g_joySlotsChecked) return;
+    *JoyMark(0) = kJoyMarkValue;
+    *JoyMark(1) = kJoyMarkValue;
+}
+static void CheckJoySlots() {
+    if (g_joySlotsChecked) return;
+    static int missed = 0;
+    const bool polled0 = *JoyMark(0) != kJoyMarkValue, polled1 = *JoyMark(1) != kJoyMarkValue;
+    if (!polled0) *JoyMark(0) = 0;
+    if (!polled1) *JoyMark(1) = 0;
+    if (!polled0 || !at<void*>(JOY_SLOT_DEVICES + 4)) return;     // no slot loop in this poll, or no slot-1 device
+    if (polled1) { missed = 0; return; }
+    if (++missed < kJoyMissLimit) return;
+    g_joySlotsChecked = true;
     const uint8_t* site = reinterpret_cast<const uint8_t*>(AT_JOY_STATE_RESULT);
-    if (site[0] != 0xE8 || site[5] != 0x90) return;
-    uintptr_t target = AT_JOY_STATE_RESULT + 5 + *reinterpret_cast<const int32_t*>(site + 1);
-    HMODULE mod = nullptr;
-    char name[MAX_PATH] = {};
-    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            reinterpret_cast<LPCSTR>(target), &mod) ||
-        !GetModuleFileNameA(mod, name, MAX_PATH) || !StrStrIA(name, "WidescreenFix"))
+    if (!memcmp(site, kJoyStateResult, sizeof(kJoyStateResult))) {
+        Log("input: joystick slot 1 is not polled, and the code at %X is the game's own: cause unknown",
+            AT_JOY_STATE_RESULT);
         return;
-    static const uint8_t original[6] = {0x8B, 0xF0, 0x85, 0xF6, 0x7D, 0x38};
-    Write(AT_JOY_STATE_RESULT, original, sizeof(original));
-    repaired = true;
-    Log("input: removed an old WidescreenFix joystick hook at %X (-> %p in %s) that stopped joystick slot 1 from "
-        "being polled", AT_JOY_STATE_RESULT, reinterpret_cast<void*>(target), PathFindFileNameA(name));
+    }
+    char name[MAX_PATH] = "unknown module";
+    if (site[0] == 0xE8 || site[0] == 0xE9) {
+        uintptr_t target = AT_JOY_STATE_RESULT + 5 + *reinterpret_cast<const int32_t*>(site + 1);
+        if (site[0] == 0xE9 && reinterpret_cast<const uint8_t*>(target)[0] == 0xE9)   // a thunk: follow one jmp
+            target += 5 + *reinterpret_cast<const int32_t*>(target + 1);
+        HMODULE mod = nullptr;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCSTR>(target), &mod) && GetModuleFileNameA(mod, name, MAX_PATH))
+            strcpy_s(name, PathFindFileNameA(name));
+    }
+    Log("input: joystick slot 1 was not polled in %d input updates; put back the game's code at %X (was %02X %02X %02X %02X "
+        "%02X %02X, hook in %s)", kJoyMissLimit, AT_JOY_STATE_RESULT, site[0], site[1], site[2], site[3], site[4],
+        site[5], name);
+    Write(AT_JOY_STATE_RESULT, kJoyStateResult, sizeof(kJoyStateResult));
+}
+static void __fastcall JoySlotLoop(void* self, void*) {
+    MarkJoySlots();
+    reinterpret_cast<void(__thiscall*)(void*)>(CallPrev(AT_JOY_SLOT_LOOP, FN_JOY_SLOT_LOOP))(self);
+    CheckJoySlots();
+}
+static void InstallJoySlotCheck() {
+    WriteCall(AT_JOY_SLOT_LOOP, &JoySlotLoop);
 }
 
 static void* __cdecl PollPortHook(int port, int* type, void** prev) {
     // The original polls every device (and drives force feedback) on port 0 and leaves each device's state in its
     // record; port 1 just gets the same merged buffer back. In split mode, port N only sees devices in slot N.
     if (port >= 2 && port < INPUT_PORTS) return PollExtraPort(port, type, prev);
-    if (port == 0) {
-        RepairOldWidescreenFixPoll();
-        MirrorFrontendTables();
-    }
+    if (port == 0) MirrorFrontendTables();
     void* merged = g_origPollPort(port, type, prev);
     if (port == 0) g_port0Type = *type;
     if (!SplitMode() || port < 0 || port > 1) return merged;

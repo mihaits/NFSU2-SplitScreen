@@ -267,6 +267,7 @@ static void Install(HMODULE self) {
     Write(AT_PLAYERS_TEARDOWN_DISP, &inOrderMinus1, 4);
     InstallCatchup();
     InstallAnalogBytes();
+    InstallJoySlotCheck();
     InstallStickBindings();
     InstallHurry();
     InstallTraffic();
