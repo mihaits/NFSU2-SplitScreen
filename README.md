@@ -67,6 +67,7 @@ single trigger: select the row and push the stick, and it shows as e.g. "Right S
 - DualShock 4 natively: rumble, lightbar in the player's colour with the start lights and podium colours
 - Xbox One / Series impulse triggers, Forza Horizon style: they buzz with wheelspin and brake slip
 - Each player's car sounds on their own pad's speaker, Bluetooth or USB (first-model DualShock 4: Bluetooth only)
+- The right stick turns the car behind the menus and raises or lowers the camera, as on console
 
 ## Settings
 `NFSU2SplitScreen.ini` explains every option (rumble and trigger strength, lightbar, gauges, ...). The ones you

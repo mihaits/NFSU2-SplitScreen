@@ -18,6 +18,28 @@ static void MergeDevice(uint8_t* out, const uint8_t* dev) {
         if (abs(dev[0x12 + axis] - 0x80) > abs(out[10 + axis] - 0x80)) out[10 + axis] = dev[0x12 + axis];
 }
 
+// Orbit stick (docs/input.md, "Orbit stick"): port state bytes 12/13 (event bits 0x60/0x68, unused by the PC game)
+// carry the X/Y of the stick the menus don't scroll with, as the console's right-stick analog bytes do: the right
+// stick, or the left one when steering (and so the menus) is on the right stick. 0x80 + axis * 0.0127 like the
+// steering byte; merged by the value furthest from centre. `state` is the device's DIJOYSTATE2.
+static const float kAxisScale = 0.0127f;   // the decoder's axis scale (0x7A3C18): range +-10000 -> +-127
+static void OrbitIdle(uint8_t* out) { out[12] = out[13] = 0x80; }
+static void MergeOrbit(uint8_t* out, const uint8_t* record, const uint8_t* state) {
+    if (!state || *reinterpret_cast<const int*>(record + 0x234) == 0x13) return;
+    const bool rightSteers = record[0x364] && *reinterpret_cast<const int*>(record + 0x344) == 0x0C;
+    const int x = rightSteers ? 0x00 : 0x0C;                 // lX / lRx; Y = X + 4 (points down)
+    for (int axis = 0; axis < 2; ++axis) {
+        int v = 0x80 + static_cast<int>(*reinterpret_cast<const LONG*>(state + x + 4 * axis) * kAxisScale);
+        v = v < 0 ? 0 : v > 255 ? 255 : v;
+        if (abs(v - 0x80) > abs(out[12 + axis] - 0x80)) out[12 + axis] = static_cast<uint8_t>(v);
+    }
+}
+static const uint8_t* SlotState(const uint8_t* record) {   // the slot's axes as the decoder reads them (AxisOf)
+    int slot = *reinterpret_cast<const int*>(record + 0x230);
+    auto* copy = at<const uint8_t*>(0x870760);
+    return slot >= 0 && slot < 2 && copy ? copy + slot * 0x110 : nullptr;
+}
+
 // The keyboard (device record 0, joystick slot 0, type 0x13) is merged by the game into port 0, i.e. player 1. In
 // split screen it goes to one port only (KeyboardPort): racing, its player's port (0..5); during a pause the menu's
 // port, and only if its player paused (players 3-6: slot port & 1, like their pads); on the car select only on its
@@ -224,6 +246,7 @@ static void* PollExtraPort(int port, int* type, void** prev) {
     memcpy(g_portPrev[port], cur, 16);
     memcpy(cur, kPortIdle, 12);
     memcpy(cur + 12, g_portCur[0] + 12, 4);
+    OrbitIdle(cur);
     *type = g_port0Type;
     *prev = g_portPrev[port];
     uint8_t* pad0 = PadRecord(0);
@@ -249,6 +272,7 @@ static void* PollExtraPort(int port, int* type, void** prev) {
     memcpy(liveState, live, DI_STATE_SIZE);
     memcpy(copyState, copy, DI_STATE_SIZE);
     MergeDevice(cur, record);
+    MergeOrbit(cur, record, state);
     return cur;
 }
 
@@ -339,7 +363,15 @@ static void* __cdecl PollPortHook(int port, int* type, void** prev) {
     if (port >= 2 && port < INPUT_PORTS) return PollExtraPort(port, type, prev);
     if (port == 0) MirrorFrontendTables();
     void* merged = g_origPollPort(port, type, prev);
-    if (port == 0) g_port0Type = *type;
+    if (port == 0) {
+        g_port0Type = *type;
+        auto* all = static_cast<uint8_t*>(merged);   // the game's merge leaves the orbit bytes alone
+        OrbitIdle(all);
+        for (int d = 0; d < INPUT_DEVICE_MAX && at<int>(INPUT_FOCUS); ++d) {
+            const uint8_t* dev = reinterpret_cast<const uint8_t*>(INPUT_DEVICES + d * 0x370);
+            MergeOrbit(all, dev, SlotState(dev));
+        }
+    }
     if (!SplitMode() || port < 0 || port > 1) return merged;
 
     if (port == 0) {
@@ -349,11 +381,14 @@ static void* __cdecl PollPortHook(int port, int* type, void** prev) {
             memcpy(g_portPrev[p], g_portCur[p], 16);
             memcpy(g_portCur[p], kPortIdle, 12);
             memcpy(g_portCur[p] + 12, all + 12, 4);
+            OrbitIdle(g_portCur[p]);
             if (!at<int>(INPUT_FOCUS)) continue;
             for (int d = 0; d < INPUT_DEVICE_MAX; ++d) {
                 const uint8_t* dev = reinterpret_cast<const uint8_t*>(INPUT_DEVICES + d * 0x370);
-                if (*reinterpret_cast<const int*>(dev + 0x230) == p && *reinterpret_cast<const int*>(dev + 0x234) != 0x13)
+                if (*reinterpret_cast<const int*>(dev + 0x230) == p && *reinterpret_cast<const int*>(dev + 0x234) != 0x13) {
                     MergeDevice(g_portCur[p], dev);
+                    MergeOrbit(g_portCur[p], dev, SlotState(dev));
+                }
             }
             MergeKeyboard(g_portCur[p], p);
         }
@@ -381,8 +416,6 @@ static void* __cdecl PollPortHook(int port, int* type, void** prev) {
 #define EVENT_RECORD_COUNT      83
 #define AT_EVENT_RECORDS_BASE   0x572149   // imm32 of `mov eax, 0x7FDD10` in 0x572120
 #define EVENT_RECORD_COUNT_VAR  0x7FE770   // int, read at 0x572133
-static const float kAxisScale = 0.0127f;   // the decoder's axis scale (0x7A3C18): range +-10000 -> +-127
-
 static uint8_t* EventRecords(int* count) {
     *count = at<int>(EVENT_RECORD_COUNT_VAR);
     if (at<uint8_t>(AT_EVENT_RECORDS_BASE - 1) != 0xB8 || *count < EVENT_RECORD_COUNT || *count > 1024) return nullptr;
@@ -709,8 +742,37 @@ static __declspec(naked) void SeparatePedalsEndHook() {
     }
 }
 
+// The showroom's camera controller (0x4C16C0) registers the console's orbit handler 0x4A5740 for events 0x40..0x4A on
+// ports 0/1 (docs/frontend.md, "Showroom orbit"), but the PC table has no records for them, so they never fire. The
+// PS2 records for the right stick (SLUS_210.65 0x529360/0x529380) are appended: JOY_EVENT_CARSEL_ORBIT_LEFTRIGHT 0x48
+// and _UPDOWN 0x49 from the orbit stick bytes (bits 0x60/0x68), analog decoder 0x5795C0, polarity 0, mode 0, curve 0
+// (the port's stick curve: dead zone 0x80 +- 0x20, fires on a change of more than 12).
+#define FN_ANALOG_DECODER       0x5795C0
+static bool AddOrbitEvents() {
+    int count;
+    const uint8_t* old = EventRecords(&count);
+    if (!old || EventRecord(0x48) || EventRecord(0x49)) return false;
+    auto* records = static_cast<uint8_t*>(calloc(count + 2, 0x20));   // lives as long as the game
+    if (!records) return false;
+    memcpy(records, old, count * 0x20);
+    for (int k = 0; k < 2; ++k) {
+        uint8_t* r = records + (count + k) * 0x20;
+        r[0] = 0xFF;                                          // any device type
+        *reinterpret_cast<uint32_t*>(r + 8) = 0x48 + k;
+        *reinterpret_cast<uint32_t*>(r + 0xC) = FN_ANALOG_DECODER;
+        r[0x12] = static_cast<uint8_t>(0x60 + 8 * k);         // state byte 12 / 13
+    }
+    uint32_t base = reinterpret_cast<uint32_t>(records);
+    count += 2;
+    Write(AT_EVENT_RECORDS_BASE, &base, 4);
+    Write(EVENT_RECORD_COUNT_VAR, &count, 4);
+    Log("input: showroom orbit event records added (%d records)", count);
+    return true;
+}
+
 static void InstallAnalogBytes() {
     if (!RetargetPedalEvents()) { Log("input: pedal event records not as expected, analog bytes left to the game"); return; }
+    if (!AddOrbitEvents()) Log("input: event records not as expected, no showroom orbit events");
     WriteJump(AT_SHARED_PEDALS_END, &SharedPedalsEndHook, 8);
     WriteJump(AT_SEPARATE_PEDALS_END, &SeparatePedalsEndHook, 7);
 }

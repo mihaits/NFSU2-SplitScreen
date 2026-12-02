@@ -244,13 +244,23 @@ false for them and `XPadIsDs4` true, so they get no player LEDs, trigger row or 
   +0x12 bit, +0x14 mode, +0x15 curve) turn a port's state into events. Only the lookup 0x572120 reads the table (base
   imm at 0x572149, count 0x7FE770); a handler registered with 0x579410(port, event, handler, ctx) gets the record of
   its event and the port's device type, and without one never fires. Other plugins may move the table (NFSU2Simcade
-  appends a record), so the plugin edits the live one. Bits 0x40/0x48/0x50/0x58 are the analog bytes +0x10..+0x13 (bit 0x58 via the
+  appends a record), so the plugin edits and appends to the live one. Bits 0x40/0x48/0x50/0x58 are the analog bytes +0x10..+0x13 (bit 0x58 via the
   merged port state byte 0x86EAFB). Readers: FENG_PAD_UP/DOWN_ALTERNATE (0x2E/0x2F) +0x13, LEFT/RIGHT_ALTERNATE
   (0x30/0x31) +0x12, through 0x571D50 (mode 1 fires below 0x40, mode 2 above 0xBF); hydraulics up/down (0xA8/0xAD)
   +0x13 and left/right (0xA9/0xAE) +0x12; steer 0x90 +0x12; throttle/brake 0x92/0x95 (and 0x93/0x96, above)
   +0x10/+0x11. Nothing else in the game reads the analog bytes but the merge (0x5CF220: pedals by max, sticks by the
-  value furthest from 0x80), the previous-state copy (0x5CFD8E) and the record reset 0x5C1040. The D-pad scrolls menus too (POV 0, the binding tables'
+  value furthest from 0x80), the previous-state copy (0x5CFD8E) and the record reset 0x5C1040. Bytes 12..15 of the
+  16-byte port state (0x86EAFC) are copied to the previous state but never written by the game. The D-pad scrolls menus too (POV 0, the binding tables'
   entries 16..19; entries 20..31 are POVs 1..3, which the virtual pads don't have).
+- **Orbit stick.** The console turns the car behind the menus with the right stick (events 0x48/0x49, see
+  [frontend](frontend.md), "Showroom orbit"); PC has the handler but no right-stick bytes or records. Port state bytes
+  12/13 carry the X/Y of the stick the menus don't scroll with: the right stick, or the left one when steering (and so
+  +0x12/+0x13) is on the right stick (`MergeOrbit`, 0x80 + axis × 0.0127, merged furthest from centre, 0x80 idle). They
+  are filled from each pad's slot axes ([0x870760] + slot × 0x110) for the game's merged port 0 (every mode) and the
+  split ports 0/1 by slot, and from the player's own pad state for ports 2..5. Two records are appended
+  (`AddOrbitEvents`): 0x48 bit 0x60 and 0x49 bit 0x68, decoder 0x5795C0, polarity 0, mode 0, curve 0, as on PS2. Curve
+  0 is the port's stick curve (0x572210: dead zone 0x80 ± 0x20, a change of more than 12 fires; 0, 0x80 and 0xFF
+  always fire). In a race nothing is registered for them.
 - **Pedal decoding (0x5795C0).** The analog byte is XORed with the record's polarity (1 for the driving axes 0x90,
   0x92/0x95, 0x93/0x96 and for buttons, where 0x571CC0 keeps bit 0), run through the curve (0x576790, piecewise
   linear; pedals (0,0) (123,128) (133,128) (255,255)) and truncated; mode 0 keeps the value, mode 1 gives

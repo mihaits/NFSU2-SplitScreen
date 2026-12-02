@@ -194,6 +194,33 @@ get multiplier 0 (`ShareGarage`, kGarageIndexSites), and race setup's own lookup
 **Controls screen titles.** The joypad page title call at 0x4DCA18 → `SetJoypadPageTitle` → "Joypad Configuration - P1/P2".
 The slot comes from the page's input device record +0x230. Pages table: 0x835930, stride 12; current page 0x8364EC.
 
+**Showroom orbit.** The car behind the menus stands in the showroom: the `GarageMain.fng` package object (vtable
+0x7954C0, ctor 0x4EA900), whose per-frame message 0xC98356BA runs its tick 0x4D82D0 and then the mouse input 0x4A5D90.
+- Inputs (floats, in its camera controller at +0x23C, ctor 0x4C16C0, update 0x4A5660): +0x248 (controller +0xC) turns
+  the car (turntable yaw +0x274 += rate × 60 °/s; the rotation sound 0x49 plays while it changes), +0x24C (+0x10) moves
+  the camera height (6 units/s per unit, 1.2..5.2), +0x250 (+0x14) its distance (30 units/s per unit, −6.5..−0.1). The
+  update hands the last two to the `SelectCarCameraMover` (+0x118, ctor 0x44CC30; setters 0x4454E0 → +0x144 height
+  rate, 0x4454C0 → +0x140 distance rate, mode +0x2C = 1; mover +0xA8 height, +0xA4 distance). Controller +0x34 is the
+  port that set them: they are cleared once 0x571A60(port) returns 0 ([port + 0x864788] = 0xFF).
+- Attract camera: after the idle clock (0x8651AC − 0x837AA0, 4000 ticks/s) passes 0x7F45D4 × 0.00025 = 300 s, 0x8363FC
+  goes on and every 0x7F45D0 = 1200 frames the showroom eases to the next preset of 0x7F4608 (0x4A5BD0, which also
+  zeroes +0x248/+0x24C). Any non-zero orbit input restarts the idle clock and ends it (0x453380).
+- Pad (the console's path, the same code on PS2 and PC): the controller ctor registers 0x4C16A0 → 0x4A5740(port,
+  event, value) for the events of 0x7F45D8 (0x40..0x4A) on ports 0/1 (0x5794B0). 0x4A5740 returns while 0x838578 is
+  set (a career reward screen, 0x53DD30), stores the port in +0x34 and writes, from the event's byte v:
+  JOY_EVENT_CARSEL_ORBIT_LEFTRIGHT (0x48) +0xC = −(v − 128) / 128, _UPDOWN (0x49) +0x10 = −(v − 128) / 128, the
+  digital LEFT/RIGHT/UP/DOWN (0x42..0x45) ±v × 0x784548, and the distance (IN/OUT/INOUT, 0x46/0x47/0x4A) only while
+  0x8363F4 is set (it also lifts the mover's limits). So full right stick turns the yaw down at 60 °/s and stick up
+  raises the camera. On PS2 (SLUS_210.65: handler 0x234D50, records 0x529360..0x5293C0) 0x48/0x49 come from the right
+  stick's analog bytes with curve 0 and IN/OUT from two held buttons (pad bits 0x1B/0x1A); PC shipped the handler and
+  its registration but no event records for them, so only the mouse turned the car. The plugin adds the two stick
+  records ([input](input.md), "Orbit stick"); IN/OUT stay unbound: nothing on PC writes 0x8363F4.
+- Mouse: 0x4A5D90 writes +0x248/+0x24C from a drag (× 0.5 of the mouse delta, −1 into +0x34), not while 0x838578 is
+  set, and clears them while `GenericDialog.fng` is up. The stick has no dialog check (the Quit Game prompt is
+  `GenericDialog_SMALL.fng`).
+- `tools/showroom_orbit_check.py` tests it from the showroom's own state (yaw, height, attract flag), so the attract
+  camera can't fool it.
+
 **Simultaneous car select (not built; static study 2026-11-06).** Picking at the same time in each player's view
 can't reuse the car select: one screen with one list (+0x50/+0x54, 0x930-byte entries by 0x511DB0, cursor +0x58), a
 global FE player (0x85AD28) and category (0x7F444C), packages found by name (a second push would not be a second
