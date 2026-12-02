@@ -240,8 +240,11 @@ false for them and `XPadIsDs4` true, so they get no player LEDs, trigger row or 
   - The pedal events THROTTLE/BRAKE_ANALOG_ALTERNATE (0x93/0x96), which read +0x13, are retargeted at install to
     +0x10/+0x11 with mode 0 and the curve of THROTTLE/BRAKE_ANALOG (0x92/0x95), so nothing reads +0x13 as a pedal.
   - Players 3..6 get the same through the decoder run in `PollExtraPort`; the keyboard (type 0x13) has no axis part.
-- **Event records** (0x7FDD10, 83 of 0x20 bytes: +8 event, +0xC decoder, +0x10 polarity, +0x12 bit, +0x14 mode, +0x15
-  curve) turn a port's state into events. Bits 0x40/0x48/0x50/0x58 are the analog bytes +0x10..+0x13 (bit 0x58 via the
+- **Event records** (0x7FDD10, 83 of 0x20 bytes: +0 device types (0xFF any), +8 event, +0xC decoder, +0x10 polarity,
+  +0x12 bit, +0x14 mode, +0x15 curve) turn a port's state into events. Only the lookup 0x572120 reads the table (base
+  imm at 0x572149, count 0x7FE770); a handler registered with 0x579410(port, event, handler, ctx) gets the record of
+  its event and the port's device type, and without one never fires. Other plugins may move the table (NFSU2Simcade
+  appends a record), so the plugin edits the live one. Bits 0x40/0x48/0x50/0x58 are the analog bytes +0x10..+0x13 (bit 0x58 via the
   merged port state byte 0x86EAFB). Readers: FENG_PAD_UP/DOWN_ALTERNATE (0x2E/0x2F) +0x13, LEFT/RIGHT_ALTERNATE
   (0x30/0x31) +0x12, through 0x571D50 (mode 1 fires below 0x40, mode 2 above 0xBF); hydraulics up/down (0xA8/0xAD)
   +0x13 and left/right (0xA9/0xAE) +0x12; steer 0x90 +0x12; throttle/brake 0x92/0x95 (and 0x93/0x96, above)

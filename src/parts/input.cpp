@@ -375,13 +375,24 @@ static void* __cdecl PollPortHook(int port, int* type, void** prev) {
 #define AT_SHARED_PEDALS_END    0x5C2044   // mov byte [esi+0x11], 0; mov byte [esi+0x10], 0 (8 bytes)
 #define AT_SEPARATE_PEDALS_END  0x5C20CD   // mov [esi+0x10], cl; mov byte [esi+0x13], 0x80 (7 bytes)
 #define AT_AXES_EPILOGUE        0x5C204C   // pop edi; pop esi; pop ebp; pop ebx; mov esp, ebp; pop ebp; ret
-#define EVENT_RECORDS           0x7FDD10   // 83 records of 0x20: +8 event, +0x12 bit, +0x14 mode, +0x15 curve
+// The event records (0x20 bytes: +0 device types (0xFF any), +8 event, +0xC decoder, +0x10 polarity, +0x12 bit, +0x14
+// mode, +0x15 curve) are looked up only by 0x572120: base `mov eax, 0x7FDD10` (imm at 0x572149), count 0x7FE770 (83).
+// Another plugin may have moved the table (NFSU2Simcade appends a record), so the live one is used.
 #define EVENT_RECORD_COUNT      83
+#define AT_EVENT_RECORDS_BASE   0x572149   // imm32 of `mov eax, 0x7FDD10` in 0x572120
+#define EVENT_RECORD_COUNT_VAR  0x7FE770   // int, read at 0x572133
 static const float kAxisScale = 0.0127f;   // the decoder's axis scale (0x7A3C18): range +-10000 -> +-127
 
+static uint8_t* EventRecords(int* count) {
+    *count = at<int>(EVENT_RECORD_COUNT_VAR);
+    if (at<uint8_t>(AT_EVENT_RECORDS_BASE - 1) != 0xB8 || *count < EVENT_RECORD_COUNT || *count > 1024) return nullptr;
+    return at<uint8_t*>(AT_EVENT_RECORDS_BASE);
+}
 static uint8_t* EventRecord(uint32_t event) {
-    for (int i = 0; i < EVENT_RECORD_COUNT; ++i) {
-        auto* r = reinterpret_cast<uint8_t*>(EVENT_RECORDS + i * 0x20);
+    int count;
+    uint8_t* records = EventRecords(&count);
+    for (int i = 0; records && i < count; ++i) {
+        uint8_t* r = records + i * 0x20;
         if (*reinterpret_cast<uint32_t*>(r + 8) == event) return r;
     }
     return nullptr;
