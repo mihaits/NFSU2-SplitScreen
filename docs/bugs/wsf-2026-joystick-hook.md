@@ -2,7 +2,7 @@
 Status:       fixed (2026-12-02), [GitHub #10](https://github.com/mihaits/NFSU2-SplitScreen/issues/10)
 Report:       0.14.1, two Xbox-style pads (GameSir T4n Lite 3537:1040, 8BitDo Ultimate 2C 2DC8:310A, read through WGI):
               the Split-Screen Game Options list is stuck at the top as if up were held; both pads join and pick cars,
-              but in the race only player 1's pad works. Accelerate on B (not explained, see Open). WidescreenFix asi
+              but in the race only player 1's pad works. Accelerate on B (the game's default, below). WidescreenFix asi
               of 1,146,880 bytes dated 31.01.2026; no "removed an old WidescreenFix joystick hook" line in the log
               (the repair of that version).
 Repro:        WidescreenFix built from WidescreenFixesPack commit 1c7ee67f (2026-01-31, "windowed wrapper fix") with
@@ -37,6 +37,9 @@ The repair then matched only the call into a module named "WidescreenFix", so it
 - Official release history: the nfsu2 release asset served 365-371 KB builds (2020-11, 2022-01, 2022-10, 2023-07)
   until at least 2026-03-23 (Wayback captures), then the 6.6 MB build. The 31.01.2026 build matches the CI artifact
   of that day's push (every push builds all fixes as an Actions artifact), not a release.
+- Accelerate on B: the game's own default, not this bug. The defaults (0x5C11A0) for a device with 8 or more buttons
+  put brake (action 2) on button 0 (A) and accelerate (action 1) on button 1 (B), next to the shared trigger axis
+  ([input.md](../input.md) "Device records and bindings").
 - Marking the slot states around the port-0 poll (0x5CFD60, first attempt): the slot loop doesn't run there, so
   neither mark was ever cleared and the check never decided.
 
@@ -48,6 +51,3 @@ virtual pads in three configurations, each to the Split-Screen Game Options and 
 - 2020-11 release (365 KB): repaired ("was E8 30 40 0E 59 90, hook in NFSUnderground2.WidescreenFix.asi"), 0 PAD_UP,
   P1 and P2 255.
 - Current release: no repair, its hook left in place, 0 PAD_UP, P1 and P2 255.
-
-## Open
-- Accelerate on B in the reporter's game: not reproduced and not explained.

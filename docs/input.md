@@ -334,6 +334,9 @@ analog values (+0x10..+0x13) every frame: 0x5CF220 → 0x5C1840. For joysticks i
 +0x18/+0x98/+0x118/+0x198 (16 buttons, then 4 POVs × 4 directions; the POV loop reads rgdwPOV, 0x5C1B00), axis setup
 +0x344..+0x368, POV count +0x36C. Axes never set action bits: the decoder reads them only for the analog bytes, so a
 stick or trigger can drive steering, gas and brake but not a button action; the plugin adds that (below). The
+defaults (0x5C11A0, also "Reset Keys To Default") depend on the device's button count. With 8 or more, as the
+plugin's pads report, button 0 (A) brakes (action 2) and button 1 (B) accelerates (action 1), besides the shared
+trigger axis; buttons 2..9 get actions 9, 10, 6, 5, 8, 7, 0x16, 0x13. The
 profile saves table 0 and the axis setup per device GUID (0x5B9420, called by the packer 0x52A280 at 0x52A42A; load
 0x5B9570 at 0x534660, in the unpacker 0x5344D0, which runs only when a profile is read). The packer runs three times
 around a save, all before the file is written: for the snapshot taken when Options opens (0x52A460), for the "profile
