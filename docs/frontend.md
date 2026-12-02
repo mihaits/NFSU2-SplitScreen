@@ -214,7 +214,8 @@ The slot comes from the page's input device record +0x230. Pages table: 0x835930
   raises the camera. On PS2 (SLUS_210.65: handler 0x234D50, records 0x529360..0x5293C0) 0x48/0x49 come from the right
   stick's analog bytes with curve 0 and IN/OUT from two held buttons (pad bits 0x1B/0x1A); PC shipped the handler and
   its registration but no event records for them, so only the mouse turned the car. The plugin adds the two stick
-  records ([input](input.md), "Orbit stick"); IN/OUT stay unbound: nothing on PC writes 0x8363F4.
+  records ([input](input.md), "Orbit stick"). Zoom works on no version: nothing writes 0x8363F4 on PC, nor its PS2
+  counterpart 0x570EDC, so IN/OUT stay unbound.
 - Mouse: 0x4A5D90 writes +0x248/+0x24C from a drag (× 0.5 of the mouse delta, −1 into +0x34), not while 0x838578 is
   set, and clears them while `GenericDialog.fng` is up. The stick has no dialog check (the Quit Game prompt is
   `GenericDialog_SMALL.fng`).
