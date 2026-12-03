@@ -6,6 +6,7 @@
 - Fields: +8 active; +0x40 camera; +0x58 render target struct; +0x60 cull/effect object (0x3B0 bytes, ctor 0x5E0260);
   +0x64 render/weather object (0x51C0 bytes, ctor 0x61E150(view, 0); then +0x509C = 1.0 and 0x613050(5, 1.0f)).
 - Ids: 0 FE, 1/2 players, 3 mirror, 4 road reflection (320x240), 9 headlight projector, 0x10..0x15 car env map faces.
+  Split uses 5..8 for players 3..6 and 10..14 for players 2..6's mirror cameras.
 - Player views: `kPlayerViewId = {1, 2, 5, 6, 7, 8}` (`MAX_LOCAL_PLAYERS` 6; views 7/8 are not drawn yet).
   `InitPlayerView` sets up views 5/6 like 0x5C2F90 does for 1..4. It
   memsets them to 0 first: game malloc isn't zeroed, and the ctors assume zeroed memory.
@@ -39,7 +40,7 @@
 views 1..3, env 0x10..0x15, 4 and 9, via 0x4888A0(view, entry, flags). The table lives on the main render's stack
 (0x5CAAD0: `sub esp, 0x734`, table at esp+0x6C; cull cursor/limit +0x6C8/+0x6CC right after entry 11; 0x5E9A30 culls
 every entry into the shared item buffer 0x876DE0..0x8832C0, 50.4 KB). `WorldViewsHook` (0x5B9CAA) adds one entry for
-the extra player views, view 5's (the mirror is off in split, so it fits), and captures the table (`g_worldViews`).
+the extra player views, view 5's, and captures the table (`g_worldViews`). With a mirror on, that makes 12.
 - Views 6..8 share it (`SharedWorldEntryFor`, from `RefreshViewTarget`): before each of them the entry is pointed at
   that view, re-culled with `RecullWorldEntry` into the free buffer space, and the cursor is moved past it so the
   headlight re-cull doesn't overwrite it. The cursor goes back at the next player view. 11 entries at 4P-6P; the
@@ -180,6 +181,33 @@ also needed the nearest-racer fix ([players](players.md)).
 - These are D3DPOOL_DEFAULT textures and cubes; they are released in a hook on 0x5BA610 (device lost,
   `ReleaseTargetsHook`) and recreated on demand.
 - Cost per frame: (players - 1) road reflections + 6 env faces.
+
+**Rear-view mirrors** (`parts/render_mirrors.cpp`).
+- Single player: view 3 (camera 0x8718C0) renders into RT 0x86E7BC, a 256x256 texture 0x8708A4 (surface 0x8708A8;
+  size 0x7FEE80/84, format 0x7FEE78; created at 0x5BA1A0 and released with the other targets). Player +0x1C names the
+  mirror view (the ctor 0x5F1670 sets 3 with 1 player, 0 with 2). The HUD state 0x600090 sets flag 0x1000 when the
+  Rear View Mirror option 0x83AA18 is on, player +0x249 is 0 and the player's camera (settings +0x10) is bumper (0) or
+  hood (1); on a change of that flag 0x4CA090 calls 0x5F1E10(player; on), which creates a RearViewMirrorCameraMover
+  (ctor 0x44BA10(view id, car), on the view's camera as it is then) at player +0x244 or deletes it. Layout 1 becomes 2
+  (view 1 + mirror) while view 3 has a mover and view 1's first mover returns false from vtable +0x24.
+- Split: P1 keeps view 3, P2..P6 get views 10..14 with a camera of their own (`AssignMirrorView`, when the players
+  are built). The game's path above then makes and removes each player's mirror camera with their camera choice.
+- `PrepareMirrors` (every frame) lists the players whose mirror shows (option on, a mirror mover, the game's +0x24
+  test on the player's view) and turns view 3 on while there is one; 0x5B9C20 then gives it a world view table entry
+  (12 entries from 3P up, the table's maximum: views 6..8 share view 5's).
+- The main render draws view 3 in 0x5CAE52..0x5CAFEC, before the player views; the block keeps esi = view 3, ebx = 0
+  and its stack balanced. It runs once per listed player: at its RT begin (call 0x5BA3C0 at 0x5CAE59)
+  `MirrorTargetBegin` points view 3 at the player's mirror camera and own texture, updates it (0x5C7EC0) and re-culls
+  its entry; after its last call (0x5C2430 at 0x5CAFEC) `MirrorBlockEndHook` jumps back to 0x5CAE52 for the next.
+  View 3 gets the game's camera and surface back afterwards. The textures are D3DPOOL_DEFAULT and are released in
+  `ReleaseTargetsHook`.
+- On screen: the frame-end FE pass draws the mirror quad when view 3 is active (0x5CC0D7): 4 vertices of 0x10 bytes
+  (x, y at +0/+4) in FE units (480 high; WidescreenFix patches the x immediates 0x5CC0F5.. and the scale 0x79AC10 for the
+  screen's aspect), texture set on the pass effect ([0x86EB48] +0x20, handle [[0x86EB48] +0x1C] +0x13C), drawn by
+  0x5C5020 (call at 0x5CC1C6). `MirrorQuadDraw` draws it once per listed player, moved to the top centre of the
+  player's cell and scaled by the cell's size against the screen (the smaller of width and height), with that player's
+  texture.
+- Cost: one 256x256 world render per mirror; 6P with six mirrors stays at the 60 fps cap.
 
 **Weather.**
 - Every view has its own rain object (view +0x64), but the frame only used view 1's, full screen.

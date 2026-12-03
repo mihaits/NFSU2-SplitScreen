@@ -133,6 +133,7 @@ static void __cdecl ReleaseTargetsHook() {
     g_gameReflTex = g_gameReflSurf = nullptr;
     ReleaseReflectionTextures();
     ReleaseEnvCubes();
+    ReleaseMirrorTextures();
     ForgetRenderTarget();
     g_origReleaseTargets();
     ForgetRenderTarget();

@@ -54,6 +54,7 @@
 #include "parts/local_players.cpp"
 #include "parts/sound.cpp"
 #include "parts/racers.cpp"
+#include "parts/render_mirrors.cpp"
 #include "parts/hud_players.cpp"
 #include "parts/gauges.cpp"
 #include "parts/minimap_players.cpp"
@@ -301,6 +302,9 @@ static void Install(HMODULE self) {
     WriteCall(AT_BRIGHT_PASS_CALL0, &BrightPassPerView);
     WriteJump(AT_REFLECT_CAR_PICK, &ReflectCarPickHook, 5);
     WriteCall(AT_ENV_DONE, &EnvMapsForPlayers);
+    WriteCall(AT_MIRROR_RT_BEGIN, &MirrorTargetBegin);
+    WriteCall(AT_MIRROR_BLOCK_END, &MirrorBlockEndHook);
+    WriteCall(AT_MIRROR_QUAD_DRAW, &MirrorQuadDraw);
     g_origReleaseTargets = reinterpret_cast<ReleaseTargetsFn>(MakeTrampoline(FN_RELEASE_TARGETS, 6));
     WriteJump(FN_RELEASE_TARGETS, &ReleaseTargetsHook, 6);
     WriteJump(AT_RAIN_CAR, &RainCarHook, 5);

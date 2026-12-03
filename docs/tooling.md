@@ -182,6 +182,11 @@ folder (the nearest parent holding speed2.exe). They read `<game>/speed2.exe` an
   - `start_matrix.sh [humans:ai:mode[:track] ...]` runs each setup through start, autopilot drive-off, pause menu
     Restart and drive-off again, for changes to shared race-start code; about 1 min a setup, stops at the first failure,
     and restores the ini's counts. `grid_check.py` is its grid check: every racer's slot and position, fails below 3 m.
+  - `mirror_check.sh [players ...]` (default 6; `ALL=1` bumper / hood only, else every third player in the chase camera)
+    starts a split circuit race per player count with the cameras set (P3-P6's through the players ini, backed up),
+    then `mirror_check.py`: each player's mirror view and mirror camera against their camera, view 3, a screenshot
+    (build/mirror_<n>p.png) and the frame rate with the mirror option on and off. `RESET=1` adds a device reset
+    (exclusive fullscreen for the run, window minimised and restored) and checks the mirror textures come back.
   - `cars_check.sh [humans:cars[:mode] ...]` starts split races with each Cars row mode (`[DEBUG] CarsMode`; default 2P
     and 4P Pick One, 2P / 4P / 6P Random, 3P Pick Each) and checks the logged race cars ("race: player N car"),
     the given cars and the random ratings, then grid_check and quit; restores the ini.

@@ -126,6 +126,7 @@ static void __cdecl CreatePlayers() {
             SetWatch(0, reinterpret_cast<uintptr_t>(*reinterpret_cast<uint8_t**>(hud + 0x18) + 0x18));
     }
     if (at<int>(NUM_PLAYERS) != 2 || !SplitMode()) return;
+    for (int k = 0; k < 2; ++k) AssignMirrorView(k, static_cast<uint8_t*>(g_localPlayers.byIndex[k]));
     for (int idx = 2; idx < 2 + g_extraPlayers && idx < MAX_LOCAL_PLAYERS; ++idx) {
         auto* racer = reinterpret_cast<uint8_t*(__thiscall*)(void*, int)>(FN_FIND_RACER)(
             reinterpret_cast<void*>(RACE_PARAMS), idx);
@@ -152,7 +153,7 @@ static void __cdecl CreatePlayers() {
         if (void* cam = ExtraCamera(idx))
             GetView(kPlayerViewId[idx]).camera = static_cast<uint8_t*>(cam);
         *reinterpret_cast<int*>(player + 0x18) = kPlayerViewId[idx];   // its view (the ctor picks 1/2 or 1)
-        *reinterpret_cast<int*>(player + 0x1C) = 0;                      // no mirror view
+        AssignMirrorView(idx, player);                                   // its mirror view (the ctor sets none)
         // the ctor copied P1's / P2's settings +0x15 (gearbox) / +0x16 to +0x20 / +0x21, which the attach applies to
         // the car: its own (the gearbox picked on its car select seat)
         if (g_seatGearbox[idx]) g_settings[idx][SETTING_GEARBOX] = static_cast<uint8_t>(g_seatGearbox[idx] - 1);

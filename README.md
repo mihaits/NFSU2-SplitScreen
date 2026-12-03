@@ -48,6 +48,7 @@ single trigger: select the row and push the stick, and it shows as e.g. "Right S
 - 2P top / bottom or left / right, quadrants, 3 + 2, 3 × 2
 - Each player has their own view, HUD, gauges, minimap, camera, controls, options and last car
 - Full graphics in every view: reflections, rain, headlights, blur, light streaks, overbright, anti-aliasing
+- A rear-view mirror for each player in the bumper and hood cameras, as in single player
 
 **Racing**
 - AI opponents with difficulty (up to 6 racers in all), catch-up between players, traffic around every player
@@ -111,7 +112,6 @@ Tested up to 4 players with GE-Proton through Lutris. Setup, pad support and opt
 ## To do
 - [ ] Pad speakers (DualSense and DualShock 4) with an adaptive bitrate, so 3-6 pads can stream at once over Bluetooth
 - [ ] Replays of split-screen races
-- [ ] Rear-view mirror in the bumper and hood cameras, like single player
 - [ ] Maybe: everyone picking a car at once; press START to join at any time
 - [ ] Free Run: game modes like a waypoint race (see [Free Run ideas](docs/free-run.md#ideas-not-built-yet))
 - [ ] Free Run: a minimap at every start (the Street X areas show a blank one)

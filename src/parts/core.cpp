@@ -182,6 +182,8 @@ static int g_port0Type = 0;
 static void ResetAssignments();
 static void* ExtraCamera(int k);
 static void InitPlayerView(int id);
+static void PrepareMirrors();          // render_mirrors.cpp
+static void ReleaseMirrorTextures();
 
 static bool SplitMode()   { return at<int>(GAME_MODE) == 4; }
 static bool SplitRacing() { return SplitMode() && at<int>(NUM_PLAYERS) == 2 && at<int>(LAYOUT) == 3; }

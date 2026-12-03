@@ -123,6 +123,7 @@ static void ApplySplitLayout() {
         if (v4.rt) { v4.rt->enabled = 1; v4.rt->width = 320; v4.rt->height = 240; }
         v4.active = 1;
         GetView(9).active = 1;
+        PrepareMirrors();
     } else {
         g_screenViews = 2;
         memset(g_viewTintInit, 0, sizeof(g_viewTintInit));   // per-race copies (they point into track data)
