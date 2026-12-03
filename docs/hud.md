@@ -73,8 +73,9 @@ parked off-screen) are moved 2000 further out. Pivots are scaled too.
   race loads only its own track's `TRACKS\TRACKMAP<id>.BIN` (a TPK with one texture: width/height u16 at file offset
   0x128, fourcc at 0x17C, pixels at 0x300; the game's are 512² DXT3, HD map mods use 2048² DXT5). The records come from
   `GLOBAL\GLOBALB.LZC`, which map mods may replace too (the HD map mod moves the speedway layouts' frame).
-- **Venue maps (Free Run).** A venue's Free Run runs on its base track, whose map is the zoomed-out region (4600's,
-  Street X's, is blank). The venue's race layouts share one map frame and each draws its route white, with a soft
+- **Venue maps (Free Run).** A venue's Free Run runs on its base track, whose map is a zoomed-out overview: 4300's (the
+  drift venues') draws the Stadium and Parkade drift areas as small grey outlines at zoom 3.0, 4600's (Street X's) is
+  blank, and the HD map mod replaces neither. The venue's race layouts share one map frame and each draws its route white, with a soft
   shadow, over the same grey roads, so their union maps every road of the venue (`venue_minimap.cpp`). `StartSpots`
   starts a worker thread while the cars are placed. It reads the installed `TRACKMAP<layout>.BIN` files (so map mods
   apply) at the largest one's size, and builds the union in two passes, one layout at a time:
