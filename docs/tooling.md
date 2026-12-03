@@ -121,7 +121,9 @@ folder (the nearest parent holding speed2.exe). They read `<game>/speed2.exe` an
   activation/focus/size/display messages the game window receives ("d3d:" / "wnd:" lines). The game resets on
   TestCooperativeLevel == D3DERR_DEVICENOTRESET (0x5D2AFF / 0x5D2BE2 → 0x5D1C40, which calls Reset twice) and after a
   video option change (0x5D288B). Each reset recreates speed2.exe's D3DProxyWindow, which can be watched from outside
-  the game without the plugin. A flicker loop (device lost every ~0.5 s with the game in front) was seen once and not
+  the game without the plugin. To reset from a script, send Alt+Tab keystrokes: `ShowWindow` minimise / restore from
+  another process leaves the screen black ([bugs/reset-black-screen-tooling.md](bugs/reset-black-screen-tooling.md)).
+  A flicker loop (device lost every ~0.5 s with the game in front) was seen once and not
   reproduced; read this log while it happens.
 - **Debug mailbox** (ini `Debug = 1`; the address is logged as "mailbox at ...", struct `Mailbox` in the source).
   Commands run on the game thread (`fe.py command`):
@@ -187,7 +189,8 @@ folder (the nearest parent holding speed2.exe). They read `<game>/speed2.exe` an
     starts a split circuit race per player count with the cameras set (P3-P6's through the players ini, backed up),
     then `mirror_check.py`: each player's mirror view and mirror camera against their camera, view 3, a screenshot
     (build/mirror_<n>p.png) and the frame rate with the mirror option on and off. `RESET=1` adds a device reset
-    (exclusive fullscreen for the run, window minimised and restored) and checks the mirror textures come back.
+    (exclusive fullscreen for the run, Alt+Tab away and back) and checks the mirror textures come back and the front
+    buffer is not black.
   - `cars_check.sh [humans:cars[:mode] ...]` starts split races with each Cars row mode (`[DEBUG] CarsMode`; default 2P
     and 4P Pick One, 2P / 4P / 6P Random, 3P Pick Each) and checks the logged race cars ("race: player N car"),
     the given cars and the random ratings, then grid_check and quit; restores the ini.

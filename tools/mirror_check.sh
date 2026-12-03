@@ -4,7 +4,7 @@
 # mirror state per player, screenshot build/mirror_<n>p.png and frame rate with the mirrors on and off; then a pause
 # menu Restart and the state and a screenshot (mirror_<n>p_restart.png) again.
 # RESET=1 also checks a device reset: WidescreenFix is set to exclusive fullscreen (WindowedMode = 0; a borderless
-# window never loses its device) and the window is minimised and restored.
+# window never loses its device) and Alt+Tab switches away and back.
 # The ini's ExtraPlayers, the players ini (P3-P6's cameras) and WidescreenFix's WindowedMode are restored at the end,
 # also on failure.
 # The game window must stay focused. About 50 s a player count.

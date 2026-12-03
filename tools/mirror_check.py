@@ -4,8 +4,9 @@ python -I mirror_check.py [--fps s] [--reset] [--shot path]
 
 Prints, live: every player's camera setting, mirror view, mirror camera mover and whether the plugin draws its mirror
 this frame; view 3 and the world view table. With --fps, the render frame rate over s seconds with the Rear View Mirror
-option on and then off (restored). With --reset, minimises and restores the game window (a D3D device reset) and checks
-that the mirror textures are created again and the game still renders. Fails (exit 1) on the first broken check.
+option on and then off (restored). With --reset, Alt+Tabs away and back (a D3D device reset in exclusive fullscreen) and checks
+that the mirror textures are created again, the game still renders and the screen is not black (front buffer,
+debug mailbox cmd 8). Fails (exit 1) on the first broken check.
 """
 import argparse, ctypes, os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -56,6 +57,28 @@ def log_lines_since(size, needle):
         return [l.decode('latin-1').strip() for l in f if needle in l.decode('latin-1')]
 
 
+def alt_tab():
+    u = ctypes.windll.user32
+    u.keybd_event(0x12, 0x38, 0, 0); time.sleep(0.05)              # Alt down, Tab tap, Alt up
+    u.keybd_event(0x09, 0x0F, 0, 0); time.sleep(0.05); u.keybd_event(0x09, 0x0F, 2, 0)
+    time.sleep(0.3); u.keybd_event(0x12, 0x38, 2, 0)
+
+
+def front_buffer_mean(g):
+    """Mean brightness of what the monitor shows (plugin debug mailbox cmd 8 writes surfdump.raw, BGRA)."""
+    import fe
+    path = os.path.join(paths.GAME, 'surfdump.raw')
+    if os.path.exists(path): os.remove(path)
+    fe.command(g, 8)
+    end = time.time() + 3
+    while time.time() < end and not (os.path.exists(path) and os.path.getsize(path) > 0): time.sleep(0.1)
+    time.sleep(0.2)
+    d = open(path, 'rb').read() if os.path.exists(path) else b''
+    if not d: fail('no front buffer dump (Debug = 1 needed)')
+    px = range(0, len(d) - 4, 4 * 997)
+    return sum((d[i] + d[i + 1] + d[i + 2]) / 3 for i in px) / len(px)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--fps', type=float, default=0)
@@ -96,12 +119,18 @@ def main():
         size = os.path.getsize(path)
         h = g.hwnd()
         u = ctypes.windll.user32
-        u.ShowWindow(h, 6)               # SW_MINIMIZE
-        log('window minimised')
+        before = front_buffer_mean(g)
+        log(f'front buffer brightness {before:.1f}')
+        alt_tab()                        # real keystrokes: the path a player takes (ShowWindow from outside is not)
+        end = time.time() + 5
+        while time.time() < end and not u.IsIconic(h): time.sleep(0.1)
+        log('alt+tab away' + ('' if u.IsIconic(h) else ' (the game did not minimise)'))
         time.sleep(1.0)
-        u.ShowWindow(h, 9)               # SW_RESTORE
-        g.focus()
-        log('window restored')
+        alt_tab()
+        end = time.time() + 5
+        while time.time() < end and (u.IsIconic(h) or u.GetForegroundWindow() != h): time.sleep(0.1)
+        if u.GetForegroundWindow() != h: fail('alt+tab back did not return to the game')
+        log('alt+tab back')
         f0, end = frames(), time.time() + 5
         while time.time() < end and frames() - f0 < 30: time.sleep(0.1)
         if frames() - f0 < 30: fail('the game does not render after the reset')
@@ -110,6 +139,10 @@ def main():
         made = log_lines_since(size, 'mirror texture')
         log(f'after the reset: {len(made)} mirror textures created ({"; ".join(made) or "none"})')
         if expected and not made: fail('no mirror textures re-created (no device reset seen?)')
+        time.sleep(1.0)
+        after = front_buffer_mean(g)
+        log(f'front buffer brightness {after:.1f} after the reset')
+        if after < before / 3: fail('the screen is (nearly) black after the reset')
         if a.shot:
             shot = a.shot.replace('.png', '_reset.png')
             g.screenshot(shot, max_w=1920)
