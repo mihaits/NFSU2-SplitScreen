@@ -25,6 +25,14 @@ Tested with real controllers, 4 native DualSense pads over Bluetooth at once plu
   5P/6P races.
 - **Podium lightbar:** 4th-6th place turn the bar off by design. When someone finishes, racer +0xA reads 1 for one frame
   (Street X: every finisher logged "place 1", then the right place); minor, left as is.
+- **Exclusive fullscreen loses the picture after a device reset** (WidescreenFix `WindowedMode = 0`, window minimised
+  and restored during a race; 2026-12-02/03): the game keeps running (TestCooperativeLevel goes DEVICELOST, then
+  DEVICENOTRESET, then two `Reset` calls return 0, and the frame rate stays at 60) but what reaches the screen is
+  wrong. In split the 3D views come back but the frame-end FE pass (HUD, mirrors) stays missing; in single player the
+  screen stays black. Not a capture artefact: the front buffer read back with `GetFrontBufferData` (debug mailbox
+  cmd 8) is black too. Not this plugin: the same black screen in single player with `NFSU2SplitScreen.asi` removed, so
+  it comes from the game or another installed mod (WidescreenFix recreates its proxy window on each reset). Borderless
+  (`WindowedMode = 4`) never resets the device. `tools/mirror_check.sh` with `RESET=1` reproduces it in split.
 - **Boot hang at the splash:** WidescreenFix in exclusive fullscreen, also without this plugin (1 boot in 2 to 8); none in
   12 boots with `WindowedMode = 4` (borderless fullscreen).
 - **Stutter at a steady 60 fps in borderless with monitors of different refresh rates:** the compositor can pace on the

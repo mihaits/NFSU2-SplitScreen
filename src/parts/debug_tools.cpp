@@ -74,6 +74,36 @@ struct Mailbox {
 };
 static Mailbox g_mailbox = {0x424D464E};
 
+// writes a locked system-memory surface to surfdump.raw (BGRA rows)
+static void WriteSurfaceDump(void* sys, UINT w, UINT h) {
+    struct { INT Pitch; void* pBits; } lr;
+    auto svt = *reinterpret_cast<void***>(sys);
+    if (FAILED(reinterpret_cast<HRESULT(__stdcall*)(void*, void*, const RECT*, DWORD)>(svt[13])(sys, &lr, nullptr, 0))) return;
+    if (FILE* f = fopen("surfdump.raw", "wb")) {
+        for (UINT y = 0; y < h; ++y) fwrite(static_cast<uint8_t*>(lr.pBits) + y * lr.Pitch, 4, w, f);
+        fclose(f);
+    }
+    reinterpret_cast<HRESULT(__stdcall*)(void*)>(svt[14])(sys);
+}
+
+// debug (mailbox 8): what the monitor shows (GetFrontBufferData), as raw BGRA at the display mode's size. Works in
+// exclusive fullscreen and anti-aliased, where window captures and the backbuffer dump (mailbox 7) can't.
+void DumpFrontBuffer() {
+    void* dev = at<void*>(D3D_DEVICE);
+    if (!dev) return;
+    auto vt = *reinterpret_cast<void***>(dev);
+    struct { UINT Width, Height, RefreshRate; DWORD Format; } mode = {};
+    HRESULT hr = reinterpret_cast<HRESULT(__stdcall*)(void*, UINT, void*)>(vt[8])(dev, 0, &mode);   // GetDisplayMode
+    void* sys = nullptr;
+    if (SUCCEEDED(hr))
+        hr = reinterpret_cast<HRESULT(__stdcall*)(void*, UINT, UINT, DWORD, DWORD, void**, HANDLE*)>(vt[36])(
+            dev, mode.Width, mode.Height, 21 /* A8R8G8B8 */, 2 /* SYSTEMMEM */, &sys, nullptr);
+    if (SUCCEEDED(hr)) hr = reinterpret_cast<HRESULT(__stdcall*)(void*, UINT, void*)>(vt[33])(dev, 0, sys);
+    if (SUCCEEDED(hr)) WriteSurfaceDump(sys, mode.Width, mode.Height);
+    if (sys) reinterpret_cast<ULONG(__stdcall*)(void*)>((*reinterpret_cast<void***>(sys))[2])(sys);
+    Log("front buffer dump: %ux%u hr %08X", mode.Width, mode.Height, hr);
+}
+
 // debug (mailbox 7, arg = address of an IDirect3DSurface9* global): dump that render target as raw BGRA
 void DumpSurface(uintptr_t at_) {
     void* dev = at<void*>(D3D_DEVICE);
@@ -86,17 +116,7 @@ void DumpSurface(uintptr_t at_) {
     HRESULT hr = reinterpret_cast<HRESULT(__stdcall*)(void*, UINT, UINT, DWORD, DWORD, void**, HANDLE*)>(vt[36])(
         dev, desc.Width, desc.Height, desc.Format, 2, &sys, nullptr);
     if (SUCCEEDED(hr)) hr = reinterpret_cast<HRESULT(__stdcall*)(void*, void*, void*)>(vt[32])(dev, surf, sys);
-    if (SUCCEEDED(hr)) {
-        struct { INT Pitch; void* pBits; } lr;
-        auto svt = *reinterpret_cast<void***>(sys);
-        if (SUCCEEDED(reinterpret_cast<HRESULT(__stdcall*)(void*, void*, const RECT*, DWORD)>(svt[13])(sys, &lr, nullptr, 0))) {
-            if (FILE* f = fopen("surfdump.raw", "wb")) {
-                for (UINT y = 0; y < desc.Height; ++y) fwrite(static_cast<uint8_t*>(lr.pBits) + y * lr.Pitch, 4, desc.Width, f);
-                fclose(f);
-            }
-            reinterpret_cast<HRESULT(__stdcall*)(void*)>(svt[14])(sys);
-        }
-    }
+    if (SUCCEEDED(hr)) WriteSurfaceDump(sys, desc.Width, desc.Height);
     if (sys) reinterpret_cast<ULONG(__stdcall*)(void*)>((*reinterpret_cast<void***>(sys))[2])(sys);
     Log("surface dump %08X: %ux%u fmt %u hr %08X", static_cast<unsigned>(at_), desc.Width, desc.Height, desc.Format, hr);
 }
@@ -117,6 +137,7 @@ static void RunMailbox() {
     case 5: SetWatch(g_mailbox.arg2, g_mailbox.arg); break;   // arg = address (0 = clear), arg2 = slot
     case 6: g_vpLogFrames = g_mailbox.arg; break;            // debug: log SetViewport calls for arg frames
     case 7: DumpSurface(g_mailbox.arg); break;
+    case 8: DumpFrontBuffer(); break;
     case 4: {  // virtual pad: arg = index | connected << 8, arg2 = buttons | lt << 16 | rt << 24, s1 = 4 x int16 sticks
         const int16_t* st = reinterpret_cast<const int16_t*>(g_mailbox.s1);
         XPadSetVirtual(g_mailbox.arg & 0xFF, (g_mailbox.arg >> 8) & 1, g_mailbox.arg2 & 0xFFFF, (g_mailbox.arg2 >> 16) & 0xFF,

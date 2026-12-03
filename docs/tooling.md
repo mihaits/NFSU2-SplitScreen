@@ -135,6 +135,7 @@ folder (the nearest parent holding speed2.exe). They read `<game>/speed2.exe` an
   | 5 | hardware write watch (logs the writer's code address and a stack scan) |
   | 6 | log SetViewport calls for N frames |
   | 7 | dump an IDirect3DSurface9* global to surfdump.raw |
+  | 8 | dump the front buffer (what the monitor shows, display mode size) to surfdump.raw; works in exclusive fullscreen and with anti-aliasing, where window captures and cmd 7 on the backbuffer don't |
 - **Scene picks** (ini `Debug = 1`, `InstallScenePicks` in `parts/intro.cpp`): every intro/outro pick is logged
   ("scene pick: kind K, N candidates -> i"); `[DEBUG] ForceIntro` / `ForceOutro` = list index (-1 = random) force it.
 - **Automation**:
