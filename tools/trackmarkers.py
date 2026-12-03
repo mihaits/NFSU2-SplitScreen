@@ -4,7 +4,10 @@ table, straight from the game files (read-only, no game needed).
 python trackmarkers.py [--track 4101] [--type Starting] [--json out.json] [--verify] [--tracks]
 
 Files (see docs/tooling.md):
-- GLOBAL/GLOBALB.BUN chunk 0x34201: the track table (131 x 0x128, the static copy of [0x883DA0]): +0x00 name,
+- GLOBAL/GLOBALB.LZC, the file the game loads: the game's own is JDLZ-compressed (starts with "JDLZ"), map mods
+  ship it uncompressed. GLOBAL/GLOBALB.BUN holds the game's data uncompressed and mods leave it alone, so the tool
+  reads the .LZC when it is uncompressed, else the .BUN. Chunk 0x34201: the track table (0x128-byte records, the
+  static copy of [0x883DA0]; the game's has 131 with 4400 twice, the HD map mod's 130): +0x00 name,
   +0x20 path, +0x40 region (L4RA = city, L4RB drag, L4RC drift, L4RD organic drag, L4RF Street X, L4RG speedways,
   L4RH tuning, L4RR replay), +0x8A id, +0xAC/+0xB0/+0xB4 its TRACKMAP's left x, top y and size in metres.
 - TRACKS/ROUTES<region>/TrackPosMarkersAll.bin: one chunk 0x34146, 8 bytes padding, then 48-byte records:
@@ -61,7 +64,9 @@ def _str(b):
 
 def load_tracks():
     """The track table: list of dicts in table order (4400 appears twice in the game's table; kept once)."""
-    data = open(os.path.join(GAME, 'GLOBAL', 'GLOBALB.BUN'), 'rb').read()
+    data = open(os.path.join(GAME, 'GLOBAL', 'GLOBALB.LZC'), 'rb').read()
+    if data[:4] == b'JDLZ':
+        data = open(os.path.join(GAME, 'GLOBAL', 'GLOBALB.BUN'), 'rb').read()
     o, size = next((o, s) for cid, o, s in chunks(data) if cid == TRACK_TABLE_CHUNK)
     tracks, seen = [], set()
     for r in range(o, o + size - TRACK_SIZE + 1, TRACK_SIZE):
