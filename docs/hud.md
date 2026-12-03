@@ -66,6 +66,41 @@ parked off-screen) are moved 2000 further out. Pivots are scaled too.
   (pivot (0,72,0)), TrackMapTargetRing (a group of 4), and markers.
 - One manager drives it, 0x8364D4 (ctor 0x4EC950(fng)). Its update 0x4CA840 (called at 0x4DA650) centres on car entity
   (type 4, id 0). A type-4 entity's id indexes the local players.
+- The map: each update sets Track2000_map's texture to `TRACKMAP<track>` (hash of the 0x50B990 format, 0x50C990) for the
+  loaded race's track [0x89E7A0], and reads the map frame from the track's record, which the manager caches at +0x14
+  (looked up again with 0x5D3E40 when its +0x8A id isn't the current track): +0xAC left x, +0xB0 top y, +0xB4 size in
+  metres, +0xC0 zoom (1.0 on race layouts; 4300 3.0, 4600 1.5). The marker placement 0x4CAE60 reads the same record. A
+  race loads only its own track's `TRACKS\TRACKMAP<id>.BIN` (a TPK with one texture: width/height u16 at file offset
+  0x128, fourcc at 0x17C, pixels at 0x300; the game's are 512² DXT3, HD map mods use 2048² DXT5). The records come from
+  `GLOBAL\GLOBALB.LZC`, which map mods may replace too (the HD map mod moves the speedway layouts' frame).
+- **Venue maps (Free Run).** A venue's Free Run runs on its base track, whose map is the zoomed-out region (4600's,
+  Street X's, is blank). The venue's race layouts share one map frame and each draws its route white, with a soft
+  shadow, over the same grey roads, so their union maps every road of the venue (`venue_minimap.cpp`). `StartSpots`
+  starts a worker thread while the cars are placed. It reads the installed `TRACKMAP<layout>.BIN` files (so map mods
+  apply) at the largest one's size, and builds the union in two passes, one layout at a time:
+  - Start line marks: at each `ForwardStartLine` / `BackwardStartLine` marker
+    (`TRACKS\ROUTES<region>\TrackPosMarkersAll.bin`; a start line's heading runs along the line, so the road runs at
+    heading + 90°), in a box of ±45 px along the road and ±140 px across (at 2048 px; the speedways' marks are 0.3 of that), the white that doesn't
+    survive an opening with a 110 px line along the road (the road does, the mark across it doesn't) is the mark. The
+    mark, grown by 2 px and then by 12 px for its dark border and shadow (not into the road), is repainted: with the
+    layout's own road white where the road runs through it (its road closed with an 80 px line along the road, since
+    the mark's border cuts it, plus the other layouts' road layer (median r+g+b ≥ 195) where it joins that road inside
+    the mark: a long mark overhangs onto a neighbouring road, which its own dark edge keeps apart), else with the other
+    layouts' median pixel there (by r+g+b). Pass 1 only keeps every layout's pixels around the marks for this.
+  - Union: per pixel the brightest (W) and the darkest (D) of the repainted layouts, blended by W's brightness
+    (r+g+b 300 → D, 560 → W), so routes stay white and the routes' shadows stay on the grey.
+  - Dividers: dark lines inside a layout's own white road (the white closed with a square of ±3 px of the layout's own
+    map size; darker than 150, away from its marks) stay dark where every layout that is white there has a divider of
+    its own within those 3 px, so one layout's white road doesn't hide another's divider and a divider doesn't cut a
+    road the other layouts drive through.
+
+  A venue builds in 0.1 s (512 px maps) to 2 s (the 15 speedway layouts at 2048 px), peaking at about 100 MB that is
+  freed afterwards. Then `VenueMinimap` (each minimap update) puts the union (A8R8G8B8 with mipmaps) in place of the
+  base `TRACKMAP`'s D3D texture (TextureInfo, as for the menu icon in [frontend](frontend.md); the game releases it
+  with its own) and points the manager's +0x14 at a copy of the base track's record with the first layout's frame and
+  zoom. Outside a venue's Free Run the game's record comes back. Dead ends where only some layouts start keep a short
+  grey stub of road. With the HD map mod the speedway maps don't fit its frame, so the speedway minimaps are off in
+  races and in Free Run alike, and the marks fall off its maps and stay.
 - Markers: 0x4DB900(fng) scans a package for 17 name patterns × 8 (table 0x7F6828 {fmt, type}) into the descriptor pool
   0x836560. The pool is raised from 0x66 to 0x7F.
 - `ExtendMinimapManager` adds P3..P6's car markers (PlayerCarIndicator_1/_2 of P3's copy for P3/P4 and of P5's copy

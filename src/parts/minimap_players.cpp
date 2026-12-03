@@ -89,7 +89,9 @@ static void InstallMinimapCentre() {
     g_mmCentreHooked = true;
 }
 
+static void VenueMinimap(uint8_t* mgr);
 static void __fastcall MinimapUpdate(uint8_t* mgr, void*) {
+    VenueMinimap(mgr);
     auto update = reinterpret_cast<void(__fastcall*)(void*, void*)>(CallPrev(AT_MINIMAP_UPDATE_CALL, FN_MINIMAP_UPDATE));
     int n = (g_quadHud || g_mm2p) && g_mmObjCount > 0 ? (g_screenViews < 2 + g_extraPlayers ? g_screenViews : 2 + g_extraPlayers) : 0;
     if (!g_mmCentreHooked) n = 0;

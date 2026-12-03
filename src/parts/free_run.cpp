@@ -168,9 +168,19 @@ static __declspec(naked) void DirectionArrowHook() {
 // markers). Street X: 2 abreast 3.5 m apart, rows 5 m apart (4601-4608's markers; its streets are narrower).
 static const float kStartGrid[6][2] = {{0, 0}, {0, -3.5f}, {0, 3.5f}, {0, -7}, {5.7f, 0}, {5.7f, -3.5f}};
 static const float kStreetXGrid[6][2] = {{0, 0}, {0, -3.5f}, {5, 0}, {5, -3.5f}, {10, 0}, {10, -3.5f}};
+// A venue's race layouts (0-terminated): its Free Run minimap is their maps' union (venue_minimap.cpp); tick: the
+// size of their start line marks on the map, relative to the stadium's and Street X's.
+static const uint16_t kSpeedways[] = {4701, 4702, 4703, 4704, 4705, 4706, 4707, 4708, 4709, 4711, 4712, 4713, 4714,
+                                      4715, 4716, 0};
+static const uint16_t kStadium[] = {4311, 4312, 4313, 4314, 4315, 0};
+static const uint16_t kParkadeDrift[] = {4301, 4302, 4303, 4304, 4305, 4306, 0};
+static const uint16_t kStreetXPort[] = {4601, 4602, 4603, 4604, 0};
+static const uint16_t kStreetXParkade[] = {4605, 4606, 4607, 4608, 0};
 struct FreeRunStart {
     const char* name; uint16_t track; float x, y, z; uint16_t heading;
     const float (*grid)[2] = kStartGrid;
+    const uint16_t* layouts = nullptr;
+    float tick = 1.0f;
 };
 static const FreeRunStart kFreeRunStarts[] = {
     {"Airport", FREE_RUN_TRACK, 0, 0, 0, 0},                           // 4000's own spots
@@ -179,18 +189,22 @@ static const FreeRunStart kFreeRunStarts[] = {
     {"Jackson Heights", FREE_RUN_TRACK, -2077.0f, 1928.2f, 190.1f, 57436},
     {"Coal Harbor", FREE_RUN_TRACK, -125.9f, -1412.0f, 13.6f, 1692},
     {"Random", FREE_RUN_TRACK, 0, 0, 0, 0},                            // one of the districts above, per start
-    {"Speedway Industrial", 4700, -1646.6f, -1983.0f, -15.0f, 38034},   // base tracks: spots of 4701, 4711,
-    {"Speedway Drift Pad", 4700, -1745.2f, -1946.8f, 0.0f, 4915},       // 4708 (SW Drift/StreetX Tune)
-    {"Speedway Airport", 4700, 2453.0f, -452.0f, 0.0f, 16384},          // 4311, 4301
-    {"Stadium (Drift)", 4300, -1183.9f, -674.9f, 6.6f, 0},
-    {"Parkade (Drift)", 4300, 812.7f, -323.9f, 28.8f, 0},
-    {"Industrial Park (Street X)", 4600, -343.0f, -180.5f, 0.1f, 0, kStreetXGrid},          // Street X: 4601 (the port)
-    {"Parkade (Street X)", 4600, -1556.0f, -1934.9f, 32.1f, 32768, kStreetXGrid},          // 4605 (the parking deck)
+    // closed venues on their base tracks; spots of 4701, 4708 (SW Drift/StreetX Tune), 4711, 4311, 4301, 4601 (the
+    // port), 4605 (the parking deck)
+    {"Speedway Industrial", 4700, -1646.6f, -1983.0f, -15.0f, 38034, kStartGrid, kSpeedways, 0.3f},
+    {"Speedway Drift Pad", 4700, -1745.2f, -1946.8f, 0.0f, 4915, kStartGrid, kSpeedways, 0.3f},
+    {"Speedway Airport", 4700, 2453.0f, -452.0f, 0.0f, 16384, kStartGrid, kSpeedways, 0.3f},
+    {"Stadium (Drift)", 4300, -1183.9f, -674.9f, 6.6f, 0, kStartGrid, kStadium},
+    {"Parkade (Drift)", 4300, 812.7f, -323.9f, 28.8f, 0, kStartGrid, kParkadeDrift},
+    {"Industrial Park (Street X)", 4600, -343.0f, -180.5f, 0.1f, 0, kStreetXGrid, kStreetXPort},
+    {"Parkade (Street X)", 4600, -1556.0f, -1934.9f, 32.1f, 32768, kStreetXGrid, kStreetXParkade},
 };
 static const int kFreeRunRandom = 5, kFreeRunStartCount = sizeof(kFreeRunStarts) / sizeof(kFreeRunStarts[0]);
 static int g_freeRunStart;               // the row's choice; [FREERUN] Start in the ini is the default
 static float g_debugStart[4];            // [DEBUG] FreeRunStart = x y z heading: overrides the district's spot 0
 static bool g_debugStartSet;
+static int g_freeRunPick = -1;           // the start the loaded Free Run placed its cars at (-1: none)
+static void VenueMinimapPrepare(const FreeRunStart& venue);
 static void SetFreeRunTrack() {
     at<uint16_t>(QR_SETTINGS + 9 * 0x14 + 8) = kFreeRunStarts[g_freeRunStart].track;
     at<uint32_t>(QR_SETTINGS + 9 * 0x14 + 0xC) = 0;   // track direction forward (its row is hidden)
@@ -220,7 +234,9 @@ static void __cdecl StartSpots(int n, uint8_t* out) {
                 *reinterpret_cast<uint16_t*>(out + i * 0x20 + 0x10), move ? " (moved)" : "");
     }
     if (n == 6) memcpy(g_gridSpots, out, sizeof(g_gridSpots));
+    g_freeRunPick = move ? pick : -1;
     if (move) Log("free run start: %s", kFreeRunStarts[pick].name);
+    if (move && kFreeRunStarts[pick].layouts) VenueMinimapPrepare(kFreeRunStarts[pick]);
 }
 // Free Run's starter (0x53F580) runs the free state only on track 4000: race state 0 (then 7, the free state) and 3
 // in 0x89E7C4, else state 1, a normal race (checkpoints, split times, bonuses on a race track). The venues' base

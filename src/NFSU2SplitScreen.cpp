@@ -64,6 +64,7 @@
 #include "parts/hud_gap.cpp"
 #include "parts/garage.cpp"
 #include "parts/free_run.cpp"
+#include "parts/venue_minimap.cpp"
 #include "parts/race_rules.cpp"
 #include "parts/traffic.cpp"
 #include "parts/input_ports.cpp"

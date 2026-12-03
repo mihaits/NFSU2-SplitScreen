@@ -60,7 +60,7 @@ single trigger: select the row and push the stick, and it shows as e.g. "Right S
   among the players) until you leave split screen or change the number of players
 - Outrun for 2-6 players, one round per race: the car in front leads, a car 300 m away from the leader is out, and
   the grid is the last race's order in reverse. With a time limit, the most time in the lead wins
-- Free Run: drive the whole city together from the district or venue you pick
+- Free Run: drive the whole city together from the district or venue you pick, with a minimap of every venue's roads
 - Tuned headlight colours work, also in single player: the original PC game turns bright ones white
 
 **Controllers**
@@ -114,7 +114,6 @@ Tested up to 4 players with GE-Proton through Lutris. Setup, pad support and opt
 - [ ] Replays of split-screen races
 - [ ] Maybe: everyone picking a car at once; press START to join at any time
 - [ ] Free Run: game modes like a waypoint race (see [Free Run ideas](docs/free-run.md#ideas-not-built-yet))
-- [ ] Free Run: a minimap at every start (the Street X areas show a blank one)
 
 ## For developers
 Build with Visual Studio 2022 Build Tools (C++, x86): run `build.bat`.

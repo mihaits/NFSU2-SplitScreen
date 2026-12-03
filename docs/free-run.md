@@ -29,7 +29,7 @@ race HUD, from the start the Start row picks (a city district or a closed venue)
   "Street X City" are Industrial Park (the container port), 4605-4608 "Street X Industrial" the Parkade (the parking
   deck). The venues' race tracks (4701, 4311, ...) brought their layout's barriers and checkpoints (user). Default: ini
   `[FREERUN] Start`; the choice is kept while the game runs. Same widget as the Players row ([frontend](frontend.md)),
-  text in English.
+  text in English. A venue's minimap is the union of its race layouts' maps ([hud](hud.md), venue maps).
 - **Start spots.** The race start placement 0x6065B0 calls 0x5EB5D0(6, out) at 0x6065C6 (`StartSpots`) during the
   loading screen; the markers give 6 entries {x, y, z +0, heading word +0x10} (angle = h × 2π / 65536, forward =
   (cos, sin)). The streamer then loads around the placed cars, so moved spots come up fully loaded (no preload

@@ -26,7 +26,7 @@ find an address, grep `docs/` (and the source's comment blocks) for it.
 | 0x89E7C4 / 0x89E7C8 / 0x89E7CC | race counters: AI racers / count B (the plugin adds the extra racers here for the results) / one more; the results use 0x89E7C0 + all three |
 | 0x89E7B0 | race type: 0 free roam, 1 race, 7 outrun (Free Run's free state), 8 Dyno |
 | 0x89E7A0 | the loaded race's track id |
-| [0x883DA0] | track table, count [0x883DA4], stride 0x128; lookup by id 0x5D3E40(id) (+0x8A id): +0x00 name, +0x20 path, +0x40 region, +0x80 sprint drift, +0x86 reversible, +0xAC region bounds (same for every city track) |
+| [0x883DA0] | track table, count [0x883DA4], stride 0x128; lookup by id 0x5D3E40(id) (+0x8A id): +0x00 name, +0x20 path, +0x40 region, +0x80 sprint drift, +0x86 reversible, +0xAC/+0xB0/+0xB4 the TRACKMAP's frame (left x, top y, size; the same for every city track), +0xC0 minimap zoom |
 | 0x5EB5D0(n, out) | start spots from the Forward/BackwardStartingPosition markers: n entries of 0x20 (x, y, z +0, heading word +0x10, angle = h × 2π / 65536, forward = (cos, sin)); called by the race start placement 0x6065B0 at 0x6065C6 during the loading screen |
 | 0x8707DC | layout computed by 0x5C2120 (applied copy 0x8707E0) |
 | 0x88EB00 | track streamer (position blocks +0xB0 + k*0x5C, +0 = the car array index it follows, copied by 0x5E4F20) |
@@ -82,7 +82,7 @@ Names from the public sources of NFSU2 Extra Options and Unlimiter (`mod_overlap
 | player +0x9A4 | HUD; HUD +0x20 position element, +0x6C outrun element |
 | player +0x22C / +0x230 | player mode (applied by 0x605C70) / the racing mode the per-frame picker 0x5EA650 applies: 2 car racing, 3 drag, 4 auto pilot (AI drives the car: 0x5FAE20, back 0x5FAF10), 9 finish race. Names at 0x802090 |
 | player +0x50 | finished (the picker then picks mode 9) |
-| 0x8364D4 | minimap manager |
+| 0x8364D4 | minimap manager (+0x14 the current track's record) |
 | 0x7F4460 / 0x7F446C | quick race options screen / Free Run screen |
 
 Car and race values the DualSense lights and triggers read (`parts/pad_lights.cpp`; `car = *(player + 4)`):
