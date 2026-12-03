@@ -199,8 +199,8 @@ also needed the nearest-racer fix ([players](players.md)).
   and its stack balanced. It runs once per listed player: at its RT begin (call 0x5BA3C0 at 0x5CAE59)
   `MirrorTargetBegin` points view 3 at the player's mirror camera and own texture, updates it (0x5C7EC0) and re-culls
   its entry; after its last call (0x5C2430 at 0x5CAFEC) `MirrorBlockEndHook` jumps back to 0x5CAE52 for the next.
-  View 3 gets the game's camera and surface back afterwards. The textures are D3DPOOL_DEFAULT and are released in
-  `ReleaseTargetsHook`.
+  View 3 gets the game's camera and surface back afterwards. The textures are D3DPOOL_DEFAULT, made on first use and
+  released in `ReleaseTargetsHook`, so a device reset (Alt+Tab in exclusive fullscreen) makes them again.
 - On screen: the frame-end FE pass draws the mirror quad when view 3 is active (0x5CC0D7): 4 vertices of 0x10 bytes
   (x, y at +0/+4) in FE units (480 high; WidescreenFix patches the x immediates 0x5CC0F5.. and the scale 0x79AC10 for the
   screen's aspect), texture set on the pass effect ([0x86EB48] +0x20, handle [[0x86EB48] +0x1C] +0x13C), drawn by
