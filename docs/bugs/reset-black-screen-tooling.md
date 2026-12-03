@@ -12,7 +12,14 @@ The test minimised and restored the game from another process: `ShowWindow(GameF
   created again (`mirror_check.sh` with `RESET=1`).
 - Win+D, then Alt+Tab back: 1P comes back complete.
 
-Why the scripted restore goes black was not followed further: no player input reaches the game that way.
+- Alt+Tab away, then `trainer.focus()` back (`ShowWindow(SW_RESTORE)` + `SetForegroundWindow` from outside): 1P
+  comes back complete. So the scripted restore is fine; the step that breaks the picture is the minimise by
+  `ShowWindow(SW_MINIMIZE)` from another process. Why was not followed further: no player input minimises that way
+  (Win+D doesn't break it either).
+
+Nothing else relied on it: no other tool minimises the game. The boot hang at the splash (exclusive fullscreen) and the
+flicker loop (2026-10-19, device lost every ~0.5 s) involve no minimise, and their symptoms differ (a hung main thread
+in the driver; a reset loop with the game in front).
 
 ## Measured
 - In every case the game keeps running at 60 fps: TestCooperativeLevel goes DEVICELOST, then DEVICENOTRESET, two
@@ -24,5 +31,5 @@ Why the scripted restore goes black was not followed further: no player input re
   are visible at 1920x1080 and GameFrame is in front.
 
 ## Lesson
-To reset the device from a script, send Alt+Tab keystrokes; don't drive the window with ShowWindow. Check the
+To reset the device from a script, send Alt+Tab keystrokes; don't minimise the window with ShowWindow. Check the
 result with the front buffer (cmd 8), since window captures don't work in exclusive fullscreen.
