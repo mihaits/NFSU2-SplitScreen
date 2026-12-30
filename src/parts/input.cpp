@@ -511,7 +511,8 @@ static void SteeringStickY(uint8_t* record) {
 #define AT_BINDING_NAME     0x4ACF67     // call 0x5C20E0 (thiscall record, action, column) -> name, in 0x4ACF40
 #define FN_BINDING_NAME     0x5C20E0
 #define AT_RESET_BINDINGS   0x4ACDE4     // call 0x5C11A0 (thiscall record): "Reset Keys To Default" on a pad page
-#define FN_RESET_BINDINGS   0x5C11A0
+#define AT_INIT_BINDINGS    0x5C1567     // call 0x5C11A0 (thiscall record): a pad record's setup, before a profile loads
+#define FN_DEFAULT_BINDINGS 0x5C11A0
 #define CAPTURING           0x870768     // byte: a capture is running (the decoder skips every joystick record)
 #define PROFILE_NAME        0x83A9E0     // the loaded profile's name (32 bytes; the profile block, 0x52A280 this)
 #define REC_CAPTURE_ACTION  0x33C        // action being captured (0 none; 1 gas, 2 brake, 3/4 steer: axis capture)
@@ -652,8 +653,42 @@ static const char* __fastcall BindingName(uint8_t* rec, void*, int action, int c
     return name;
 }
 
+// The plugin's default pad layout, in place of the game's (shifting on Start / Back, pedals on B / A, nothing on Pause).
+// Only an input that still holds the game's default changes: another plugin's own default (a hook on the same calls,
+// chained before this one) stays. Steering is the game's (left stick). For the pedals the game guesses an axis from the
+// device: 0x14 (Rz), which our pads don't have. They share Z, the triggers, and nothing is left of separate pedals.
+static void DefaultBindings(uint8_t* rec, uintptr_t site) {
+    reinterpret_cast<void(__thiscall*)(void*)>(CallPrev(site, FN_DEFAULT_BINDINGS))(rec);
+    static const struct { uint8_t input, game, ours; } kLayout[] = {
+        {0, 2, 7},          // A: brake -> shift up
+        {1, 1, 5},          // B: throttle -> handbrake
+        {2, 9, 8},          // X: look back -> shift down
+        {5, 5, 9},          // RB: handbrake -> look back
+        {6, 8, 0x0E},       // Back: shift down -> reset car
+        {7, 7, 0x0C},       // Start: shift up -> pause
+        {16, 0, 0x12},      // D-pad down: career statistics
+        {17, 0, 0x0F},      // D-pad up: enter race / shop
+        {18, 3, 0x10},      // D-pad left: steer left -> world map
+        {19, 4, 0x11},      // D-pad right: steer right -> read SMS
+        {22, 3, 0}, {23, 4, 0}, {26, 3, 0}, {27, 4, 0}, {30, 3, 0}, {31, 4, 0},   // POVs 2-4, which no pad has
+    };                      // unchanged: Y camera, LB nitrous, stick clicks hydraulics
+    int* table = reinterpret_cast<int*>(rec + REC_BIND_TABLES);
+    int kept = 0;
+    for (const auto& e : kLayout) {
+        if (table[e.input] == e.game) table[e.input] = e.ours;
+        else ++kept;
+    }
+    *reinterpret_cast<int*>(rec + 0x350) = 8;       // shared pedal axis: Z
+    *reinterpret_cast<int*>(rec + 0x360) = 1;       // its sign
+    rec[0x365] = rec[0x366] = 0;                    // separate throttle / brake axes: none
+    rec[0x367] = rec[0x368] = 1;                    // shared
+    Log("default bindings: record %p, %d inputs left to another plugin", rec, kept);
+}
+
+static void __fastcall InitBindings(uint8_t* rec) { DefaultBindings(rec, AT_INIT_BINDINGS); }
+
 static void __fastcall ResetBindings(uint8_t* rec) {
-    reinterpret_cast<void(__thiscall*)(void*)>(CallPrev(AT_RESET_BINDINGS, FN_RESET_BINDINGS))(rec);
+    DefaultBindings(rec, AT_RESET_BINDINGS);
     StickBinds* sb = StickTableFor(rec);
     if (!sb) return;
     memset(sb->action, 0, sizeof(sb->action));
@@ -713,6 +748,7 @@ static void InstallStickBindings() {
     WriteCall(AT_CAPTURE_POV, &CapturePov);
     WriteCall(AT_BINDING_NAME, &BindingName);
     WriteCall(AT_RESET_BINDINGS, &ResetBindings);
+    WriteCall(AT_INIT_BINDINGS, &InitBindings);
 }
 
 static void __fastcall AnalogBytes(uint8_t* record, int shared) {

@@ -18,6 +18,16 @@ This is beta 0.14.1, so expect the odd bug; see [Bugs and crashes](#bugs-and-cra
 ## Controllers
 Xbox, DualSense and DualShock 4 pads are all supported natively, over USB or Bluetooth. One player can use the keyboard.
 
+Default pad layout (new profiles and "Reset Keys To Default"; each player can change theirs in Options → Controls):
+
+| Button | Action | Button | Action |
+|---|---|---|---|
+| RT / LT | throttle / brake | Start / Back | pause / reset car |
+| A / X | shift up / down | D-pad up | enter race or shop |
+| B | handbrake | D-pad left / right | world map / SMS |
+| Y | camera | D-pad down | career statistics |
+| LB / RB | nitrous / look back | Stick clicks | hydraulics |
+
 ## Play
 1. Main menu → **Split-Screen** (next to Quick Race).
 2. Pick the race type, track, the number of **Players**, **Cars** (Pick Each, Pick One: player 1 picks for all, or Random

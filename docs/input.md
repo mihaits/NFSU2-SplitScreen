@@ -222,7 +222,7 @@ false for them and `XPadIsDs4` true, so they get no player LEDs, trigger row or 
 - **Analog bytes.** A joypad record has four: +0x10 throttle, +0x11 brake, +0x12 the steering stick's X, +0x13 its Y.
   The game makes them in the axis part of the decoder (0x5C1FBA, in 0x5C1840): +0x12 from the steering axis
   (+0x344, flag +0x364; 0x80 when steering is on buttons); then, with the pedals sharing one axis (flags +0x367/+0x368,
-  axis +0x350, the default Z), +0x13 from that axis (0x5C2029) and +0x10/+0x11 cleared (0x5C2044); with the pedals on
+  axis +0x350; ours is Z, the triggers), +0x13 from that axis (0x5C2029) and +0x10/+0x11 cleared (0x5C2044); with the pedals on
   separate axes, +0x10/+0x11 from their axes (+0x348/+0x34C, signs +0x358/+0x35C) and +0x13 = 0x80 (0x5C20D0). Axis
   values are scaled by 0.0127 (0x7A3C18; the game sets the axis ranges to ±10000, so ±127) and truncated (0x75BED4).
   On PC that left +0x13, which the console reads as the menu stick's Y, holding the shared pedal axis, so the menus
@@ -347,10 +347,7 @@ analog values (+0x10..+0x13) every frame: 0x5CF220 → 0x5C1840. For joysticks i
 +0x18/+0x98/+0x118/+0x198 (16 buttons, then 4 POVs × 4 directions; the POV loop reads rgdwPOV, 0x5C1B00), axis setup
 +0x344..+0x368, POV count +0x36C. Axes never set action bits: the decoder reads them only for the analog bytes, so a
 stick or trigger can drive steering, gas and brake but not a button action; the plugin adds that (below). The
-defaults (0x5C11A0, also "Reset Keys To Default") depend on the device's button count. With 8 or more, as the
-plugin's pads report, button 0 (A) brakes (action 2) and button 1 (B) accelerates (action 1), besides the shared
-trigger axis; buttons 2..9 get actions 9, 10, 6, 5, 8, 7, 0x16, 0x13. The
-profile saves table 0 and the axis setup per device GUID (0x5B9420, called by the packer 0x52A280 at 0x52A42A; load
+defaults are below. The profile saves table 0 and the axis setup per device GUID (0x5B9420, called by the packer 0x52A280 at 0x52A42A; load
 0x5B9570 at 0x534660, in the unpacker 0x5344D0, which runs only when a profile is read). The packer runs three times
 around a save, all before the file is written: for the snapshot taken when Options opens (0x52A460), for the "profile
 changed?" check behind the "save the profile?" prompt (0x52A4C0), and in 0x4D9B80 after that prompt's Yes (through the
@@ -358,6 +355,33 @@ thunk 0x52A450, called at 0x4D9C0A with ecx 0x83A9D0). A second prompt ("overwri
 The memory-card step 0x6FCF77 (thiscall, called at 0x6FDBFA) writes the file in state 0xB (+0x64): `_open`
 `<dir>\<name>\<name>` (name at +0x9C), a 0x1C-byte header and the data, `_close`; +0x2DC = 0 on success, then state
 0xC. The loaded profile's name is at 0x83A9E0 (32 bytes, the start of the profile block).
+
+**Default bindings.** 0x5C11A0 (thiscall record) fills a record with the game's defaults. It has two callers: the
+record's setup at boot (0x5C1567), which a new profile keeps, and "Reset Keys To Default" (0x4ACDE4).
+- The game's layout for a device with 8 or more buttons, as our pads are: A brake, B throttle, X look back, Y camera,
+  LB nitrous, RB handbrake, Back shift down, Start shift up, stick clicks hydraulics, D-pad left / right steering. Pause,
+  reset car, world map, SMS, statistics and enter race / shop have no button. The shared pedal axis is guessed from the
+  device and comes out as 0x14 (Rz), which our pads don't have: the triggers do nothing and the Controls rows don't
+  show them.
+- `DefaultBindings` wraps both calls and puts the plugin's layout over it. An input that no longer holds the game's
+  default (another plugin's hook on the same calls ran first) is left alone. The pedals always share Z (axis 8).
+
+| Input | Action (id) | Input | Action (id) |
+|---|---|---|---|
+| A / X | shift up (7) / down (8) | Start | pause (0xC) |
+| B | handbrake (5) | Back | reset car (0xE) |
+| Y | camera (0xA) | D-pad up | enter race / shop (0xF) |
+| LB | nitrous (6) | D-pad left | world map (0x10) |
+| RB | look back (9) | D-pad right | read SMS (0x11) |
+| L3 / R3 | hydraulics pressure (0x16) / bounce (0x13) | D-pad down | career statistics (0x12) |
+
+- The D-pad directions follow the game's own free roam prompt (`HUD_SingleRace.fng`, group 0x3345911D): a D-pad ring with
+  the race / shop icon above it and the SMS icon on its right, and highlight arrows for those two directions only (up
+  0x0A729B1B, right 0xA206A0B4). World map on left is the GameCube version's; statistics takes the direction left over.
+- The POV entries of table 0 go down, up, left, right (inputs 16..19). D-pad left / right also steer in a race, whatever
+  table 0 holds.
+- Saved bindings are not touched: a profile's (players 1/2) and the seat store's (players 3..6, first copied from
+  player 1's) keep the layout they were saved with until a reset.
 
 **Button capture and labels (Controls screen).** A row's activate method (vtable [1], e.g. 0x4ADB50) calls
 0x5C2100(record, action, column): +0x33C = action, +0x340 = column (0 primary, 1 secondary). The capture poll 0x5CA720
@@ -398,7 +422,7 @@ id per input, 0 none). They are captured, named and decoded like a button:
   named "Left Stick X-" .. "Right Trigger". The row refreshes by itself when the capture ends.
 - Decode (`StickDecode`, in `AnalogBytes`, so after the action bits): an input past 50 % (released under 40 %)
   clears its action's bit in +8. Sticks are read from the slot's axes (±10000), the triggers from `rglSlider`.
-- "Reset Keys To Default" (0x4ACD90 calls 0x5C11A0 at 0x4ACDE4, `ResetBindings`) clears the player's entries.
+- "Reset Keys To Default" (0x4ACD90 calls 0x5C11A0 at 0x4ACDE4, `ResetBindings`) also clears the player's entries.
 - Storage, in `NFSU2SplitScreen_Players.ini`, where the player's button bindings are: players 1/2 follow the game
   profile, `[Profile <name>]` `StickP1` / `StickP2`, written when the profile file is (`MemcardStep`: state 0xB to 0xC
   without an error) and read when a profile loads; a profile never saved with them has none. Players 3..6: `StickBindings` in
