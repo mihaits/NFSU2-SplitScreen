@@ -27,6 +27,8 @@ Tested with real controllers, 4 native DualSense pads over Bluetooth at once plu
   (Street X: every finisher logged "place 1", then the right place); minor, left as is.
 - **Boot hang at the splash:** WidescreenFix in exclusive fullscreen, also without this plugin (1 boot in 2 to 8); none in
   12 boots with `WindowedMode = 4` (borderless fullscreen).
+- **Boot crash at 0x6F7429 with WidescreenFix's `SkipIntro = 1`:** a WidescreenFix bug that depends on where Windows loads
+  it; `SkipIntro = 0` avoids it ([details](bugs/boot-skipintro-movie-name.md)).
 - **Stutter at a steady 60 fps in borderless with monitors of different refresh rates:** the compositor can pace on the
   faster monitor's clock. 60 fps on a 75 Hz clock shows as 13 and 27 ms frames, 15 times a second, while the game's own
   timing stays even. Match the refresh rates or use exclusive fullscreen. `tools/screen_pacing` shows it.
@@ -46,6 +48,10 @@ Tested with real controllers, 4 native DualSense pads over Bluetooth at once plu
   records with one are the keyboard's (0x5C10A3) and the two that 0x5CA690 gives slots 0 and 1, so at most 3 pages and
   the four always fit. To settle: open Controls with the keyboard, two pads and a wheel connected and read the log line
   "controls: pages 3..6" (the first number is the game's count). If it can't go above 3, the guard and this entry go.
+
+## Ideas for later
+- **Hide the mouse cursor while a pad is used** (asked for by a player, 2026-12-31): any pad input hides it, moving or
+  clicking the mouse shows it. The game draws it at one place in every menu: `call 0x50B460` (cdecl x, y) at 0x537913.
 
 ## Missing car files hang the race load (2026-11-02)
 A 2P + 4 AI race stayed on the loading screen at full frame rate, game state 5, race load step 4: the car loader

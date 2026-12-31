@@ -147,6 +147,37 @@ at that speed; the track select plays none); the accept sounds.
   Customize action), which `SendFeMessage` turns into a roll. The text is set with 0x535FE0, which grows the string;
   the FE printf 0x537BE0 cuts at the object's current length (+0x68, 17 here).
 
+**Menus on a pad.** A accepts, B goes back, the D-pad moves. On the Controls page, right / left switches Primary and
+Secondary, and up to the header then left / right changes the page; the bumpers, triggers and Back do nothing there. Back
+does nothing on the main menu either. The mouse cursor stays on screen while a pad is used. WidescreenFix's `[MISC]
+ImproveGamepadSupport` ships as 4 (None): that still assigns Y, Start, LB / RB and LS+RS (Quit Game), but shows no
+button labels, so nothing on screen says LS+RS quits. 1 (Xbox) or 2 (PlayStation) adds the labels; 0 also drops the
+assignments.
+
+The bumpers are the FE messages PAD_LTRIGGER 0x5073EF13 / PAD_RTRIGGER 0xD9FEEC59 (names hashed with 0x505450). They
+also work with the button labels off (checked in car select):
+
+| Screen (handler) | LB / RB |
+|---|---|
+| Car select: quick race (0x4E2280), split (0x4FC390 / 0x4FC7F0) | car category |
+| Paint (0x563410) | paint type (Gloss, Metallic, Pearlescent, ...); nothing for vinyl colours, which have one type |
+| Vinyl layers (0x56AB00) | moves the selected vinyl down / up a layer; nothing on an empty layer |
+| EA Trax (0x56B1C0) | Random / Sequential |
+| World map in Explore mode (0x4E08E0) | district |
+| SMS mailbox (0x4CCC10) | folder |
+| Replay (0x4D7BD0) | previous / next lap marker (0x4A4CA0 / 0x4A4DD0); without laps LB goes to the start |
+| Virtual keyboard (0x4FA5B0) | accented letters / shift; the PC game never opens it (names are typed on the keyboard) |
+
+The Controls page, the garage's world map, the vinyl browser, the shop menus and the LAN server list do nothing with
+them. The online rankings (0x4F1E60) and messenger (0x4D4950) have handlers but need EA's server: forced open, the
+rankings show only an error and the messenger crashes at 0x73EFF5. The online game room (0x4E50F0) also has a handler;
+not tried, it needs a server.
+
+XtendedInput (source read, not run) sends the same messages from LB / RB and has no per-screen menu code for Underground
+2, so the bumpers reach the same screens and do nothing on the Controls page either. It differs in Back = Quit Game,
+LT / RT = the FE buttons 2 / 3 (0xC519BFC1 / 0xC519BFC2, which almost nothing handles) and in hiding the cursor when the
+mouse is idle. Its button icons and its own controls menu are Underground 1 only.
+
 **Car select sounds: one per action.** Every FE sound goes through 0x458520 (thiscall sound manager [0x82B884]; id),
 hooked by `FeSound`. Two layers play them: the generic package layer (0x51DD40: runs the package's handler, then plays
 the table 0x837FE0 sound of the input it handled, call at 0x51DD81) plays Back (5) / Start (6) for whatever the
